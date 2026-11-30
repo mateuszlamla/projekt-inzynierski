@@ -1,6 +1,8 @@
 import { useState, useRef, useEffect } from "react";
 import Editor from "@monaco-editor/react";
 import { useDatasetStore } from "../store/useDatasetStore";
+import { sandboxApi } from "../api/sandbox";
+import { SandboxTerminal } from "../components/sandbox/SandboxTerminal";
 
 function buildTemplate(fileId, fileName, columns = []) {
   if (!fileId) {
@@ -51,6 +53,11 @@ export default function ScriptEditorPage() {
   const [monacoInstance, setMonacoInstance] = useState(null);
   const [isRunning, setIsRunning] = useState(false);
   const [uploadLoading, setUploadLoading] = useState(false);
+  const [executionResult, setExecutionResult] = useState(null);
+
+  const splitContainerRef = useRef(null);
+  const [consoleHeight, setConsoleHeight] = useState(256);
+  const [isResizing, setIsResizing] = useState(false);
 
   const [code, setCode] = useState(() =>
     buildTemplate(fileId, fileName, columns),
@@ -130,18 +137,51 @@ export default function ScriptEditorPage() {
     }
   };
 
-  const [stdout, setStdout] = useState(
-    `[Sandbox Status]: Środowisko kontenerowe aktywne\n[Limity]: CPU: 1.0 core, Pamięć: 512 MB, Timeout: 8.0s, Sieć: Odcięta\nGotowy do wykonania kodu...`,
-  );
+  const handleResizeStart = (e) => {
+    e.preventDefault();
+    setIsResizing(true);
+    const startY = e.clientY;
+    const startHeight = consoleHeight;
 
-  const handleRun = () => {
+    const onMouseMove = (moveEvent) => {
+      const deltaY = startY - moveEvent.clientY;
+      const containerHeight =
+        splitContainerRef.current?.getBoundingClientRect().height || 700;
+      const maxHeight = Math.max(160, containerHeight - 140);
+      const nextHeight = Math.min(
+        maxHeight,
+        Math.max(100, startHeight + deltaY),
+      );
+      setConsoleHeight(nextHeight);
+    };
+
+    const onMouseUp = () => {
+      setIsResizing(false);
+      window.removeEventListener("mousemove", onMouseMove);
+      window.removeEventListener("mouseup", onMouseUp);
+    };
+
+    window.addEventListener("mousemove", onMouseMove);
+    window.addEventListener("mouseup", onMouseUp);
+  };
+
+  const handleRun = async () => {
     setIsRunning(true);
-    setStdout(
-      (prev) => `${prev}\n\n>> [Podgląd roboczy — podpięcie API w Task 7.2]`,
-    );
-    setTimeout(() => {
+    try {
+      const res = await sandboxApi.runScript(code, fileId);
+      setExecutionResult(res);
+    } catch (err) {
+      setExecutionResult({
+        stdout: "",
+        stderr: err?.message || "Błąd komunikacji z serwerem Sandboxa.",
+        exit_code: 1,
+        timed_out: false,
+        execution_time_ms: 0,
+        chart_data: null,
+      });
+    } finally {
       setIsRunning(false);
-    }, 400);
+    }
   };
 
   return (
@@ -222,10 +262,19 @@ export default function ScriptEditorPage() {
         </label>
       </div>
 
-      {/* GŁÓWNY OBSZAR: MONACO EDITOR (GÓRA) + KONSOLA (DÓŁ) */}
-      <div className="flex-1 flex flex-col min-h-0 overflow-hidden">
+      {/* GŁÓWNY OBSZAR: MONACO EDITOR (GÓRA) + UCHWYT + KONSOLA (DÓŁ) */}
+      <div
+        ref={splitContainerRef}
+        className={`flex-1 flex flex-col min-h-0 overflow-hidden ${
+          isResizing ? "select-none cursor-row-resize" : ""
+        }`}
+      >
         {/* Sekcja Edytora Monaco */}
-        <div className="flex-1 flex flex-col min-h-0 overflow-hidden bg-[#1e1e1e]">
+        <div
+          className={`flex-1 flex flex-col min-h-0 overflow-hidden bg-[#1e1e1e] ${
+            isResizing ? "pointer-events-none" : ""
+          }`}
+        >
           <div className="bg-slate-950/80 px-4 py-1.5 text-xs font-mono text-slate-400 border-b border-slate-800 flex justify-between items-center shrink-0">
             <span>script_worker.py</span>
             <span className="text-[11px] text-slate-500">
@@ -255,20 +304,28 @@ export default function ScriptEditorPage() {
           </div>
         </div>
 
-        {/* Dolny dok: Konsola wykonania (rozbudowa w Task 7.2 i 7.3) */}
-        <div className="h-56 bg-slate-950 border-t border-slate-800 flex flex-col shrink-0 overflow-hidden">
-          <div className="bg-slate-900/80 px-4 py-1.5 text-xs font-mono text-slate-400 border-b border-slate-800 flex justify-between items-center shrink-0">
-            <span>TERMINAL / WYJŚCIE (stdout / stderr)</span>
-            <button
-              onClick={() => setStdout("")}
-              className="text-[10px] text-slate-500 hover:text-slate-300 cursor-pointer"
-            >
-              Wyczyść
-            </button>
-          </div>
-          <div className="flex-1 p-4 font-mono text-xs text-slate-200 overflow-auto whitespace-pre-wrap leading-relaxed">
-            {stdout}
-          </div>
+        {/* Uchwyt do zmiany wysokości konsoli (dwuklik resetuje rozmiar) */}
+        <div
+          onMouseDown={handleResizeStart}
+          onDoubleClick={() => setConsoleHeight(256)}
+          title="Przeciągnij, aby zmienić wysokość konsoli (dwuklik resetuje)"
+          className={`h-1.5 shrink-0 cursor-row-resize flex items-center justify-center transition-colors border-t border-slate-800 ${
+            isResizing ? "bg-purple-500" : "bg-slate-900 hover:bg-purple-500/60"
+          }`}
+        >
+          <div className="w-10 h-0.5 rounded-full bg-slate-600" />
+        </div>
+
+        {/* Dolny dok: Konsola wykonania */}
+        <div
+          style={{ height: `${consoleHeight}px` }}
+          className="shrink-0 overflow-hidden"
+        >
+          <SandboxTerminal
+            isRunning={isRunning}
+            result={executionResult}
+            onClear={() => setExecutionResult(null)}
+          />
         </div>
       </div>
     </div>

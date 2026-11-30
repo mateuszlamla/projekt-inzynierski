@@ -3,9 +3,12 @@ import json
 import logging
 import os
 import shutil
+import socket
+import subprocess
 import time
 import uuid
 from dataclasses import dataclass
+from functools import lru_cache
 
 from app.config import get_settings
 
@@ -22,6 +25,42 @@ class SandboxResult:
     timed_out: bool
     execution_time_ms: int
     chart_data: dict | list | None = None
+
+
+@lru_cache(maxsize=1)
+def _get_container_app_host_path() -> str | None:
+    """
+    Gdy backend działa w kontenerze Docker (/.dockerenv), pobiera z demona
+    rzeczywistą ścieżkę hosta zamontowaną pod /app.
+    """
+    if not os.path.exists("/.dockerenv"):
+        return None
+    try:
+        fmt = '{{range .Mounts}}{{if eq .Destination "/app"}}{{.Source}}{{end}}{{end}}'
+        res = subprocess.run(
+            ["docker", "inspect", socket.gethostname(), "--format", fmt],
+            capture_output=True,
+            text=True,
+            timeout=3,
+            check=False,
+        )
+        source = res.stdout.strip()
+        return source if res.returncode == 0 and source else None
+    except Exception as e:
+        logger.warning("Nie udało się pobrać ścieżki hosta dla /app: %s", e)
+        return None
+
+
+def _to_host_path(path: str) -> str:
+    """Tłumaczy ścieżkę kontenera (/app/...) na ścieżkę widoczną dla demona Dockera."""
+    abs_path = os.path.abspath(path).replace("\\", "/")
+    host_app = _get_container_app_host_path()
+    if host_app and (abs_path == "/app" or abs_path.startswith("/app/")):
+        rel = abs_path.removeprefix("/app").lstrip("/")
+        sep = "\\" if "\\" in host_app else "/"
+        base = host_app.rstrip("/\\")
+        return f"{base}{sep}{rel.replace('/', sep)}" if rel else base
+    return abs_path
 
 
 def _prepare_script(code: str, has_dataset: bool) -> str:
@@ -102,8 +141,8 @@ async def execute_code_in_sandbox(
         "none",
         "--tmpfs",
         "/tmp:rw,size=256m",
-        "-v",
-        f"{output_dir}:/output:rw",
+        "--mount",
+        f"type=bind,src={_to_host_path(output_dir)},dst=/output",
     ]
 
     has_dataset = False
@@ -118,7 +157,12 @@ async def execute_code_in_sandbox(
                 timed_out=False,
                 execution_time_ms=0,
             )
-        cmd.extend(["-v", f"{abs_path}:/data/dataset.parquet:ro"])
+        cmd.extend(
+            [
+                "--mount",
+                f"type=bind,src={_to_host_path(abs_path)},dst=/data/dataset.parquet,readonly",
+            ]
+        )
         has_dataset = True
 
     cmd.extend([image, "python3", "-"])
