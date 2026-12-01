@@ -45,6 +45,37 @@ print(summary)
 `;
 }
 
+function buildChartTemplate(fileId, fileName, columns = []) {
+  if (fileId && columns.length >= 2) {
+    const xCol = columns[0];
+    const yCol = columns[1];
+    return `# Przykład generowania wykresu Plotly w Sandboxie ze zbioru: ${fileName || fileId}
+import polars as pl
+import plotly.graph_objects as go
+
+sample = df.head(20)
+fig = go.Figure(
+    data=[go.Bar(x=sample["${xCol}"].to_list(), y=sample["${yCol}"].to_list(), marker_color="#8b5cf6")],
+    layout=go.Layout(title="Podgląd: ${yCol} wg ${xCol}", xaxis_title="${xCol}", yaxis_title="${yCol}"),
+)
+print(f"Wygenerowano wykres dla {sample.height} wierszy.")
+`;
+  }
+
+  return `# Przykład generowania interaktywnego wykresu Plotly w Sandboxie
+import plotly.graph_objects as go
+
+kategorie = ["Q1", "Q2", "Q3", "Q4"]
+przychody = [120, 185, 160, 240]
+
+fig = go.Figure(
+    data=[go.Bar(x=kategorie, y=przychody, marker_color="#8b5cf6")],
+    layout=go.Layout(title="Przychody kwartalne (Sandbox)", xaxis_title="Kwartał", yaxis_title="Przychód (tys. PLN)"),
+)
+print("Wykres wygenerowany pomyślnie!")
+`;
+}
+
 export default function ScriptEditorPage() {
   const { fileId, fileName, columns, rowsCount, uploadFile } =
     useDatasetStore();
@@ -54,6 +85,7 @@ export default function ScriptEditorPage() {
   const [isRunning, setIsRunning] = useState(false);
   const [uploadLoading, setUploadLoading] = useState(false);
   const [executionResult, setExecutionResult] = useState(null);
+  const [activeDockTab, setActiveDockTab] = useState("terminal");
 
   const splitContainerRef = useRef(null);
   const [consoleHeight, setConsoleHeight] = useState(256);
@@ -170,6 +202,11 @@ export default function ScriptEditorPage() {
     try {
       const res = await sandboxApi.runScript(code, fileId);
       setExecutionResult(res);
+      if (res.stderr && (res.exit_code !== 0 || res.timed_out)) {
+        setActiveDockTab("terminal");
+      } else if (res.chart_data || (res.table_data && !res.stdout?.trim())) {
+        setActiveDockTab("preview");
+      }
     } catch (err) {
       setExecutionResult({
         stdout: "",
@@ -178,7 +215,9 @@ export default function ScriptEditorPage() {
         timed_out: false,
         execution_time_ms: 0,
         chart_data: null,
+        table_data: null,
       });
+      setActiveDockTab("terminal");
     } finally {
       setIsRunning(false);
     }
@@ -217,6 +256,16 @@ export default function ScriptEditorPage() {
             className="flex items-center gap-2 px-4 py-1.5 bg-emerald-600 hover:bg-emerald-500 text-white font-semibold rounded-lg text-xs transition-all shadow-md shadow-emerald-900/30 cursor-pointer disabled:opacity-50"
           >
             <span>▶</span> {isRunning ? "Wykonywanie..." : "Uruchom skrypt"}
+          </button>
+          <button
+            onClick={() =>
+              setCode(buildChartTemplate(fileId, fileName, columns))
+            }
+            disabled={isRunning}
+            className="px-3 py-1.5 bg-slate-800 hover:bg-slate-700 text-purple-300 rounded-lg text-xs font-medium transition-colors cursor-pointer disabled:opacity-50"
+            title="Wstaw przykładowy skrypt generujący wykres Plotly"
+          >
+            Przykład wykresu
           </button>
         </div>
       </div>
@@ -324,7 +373,12 @@ export default function ScriptEditorPage() {
           <SandboxTerminal
             isRunning={isRunning}
             result={executionResult}
-            onClear={() => setExecutionResult(null)}
+            activeTab={activeDockTab}
+            onTabChange={setActiveDockTab}
+            onClear={() => {
+              setExecutionResult(null);
+              setActiveDockTab("terminal");
+            }}
           />
         </div>
       </div>

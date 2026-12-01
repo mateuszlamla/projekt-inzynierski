@@ -7,7 +7,7 @@ import socket
 import subprocess
 import time
 import uuid
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from functools import lru_cache
 
 from app.config import get_settings
@@ -25,6 +25,8 @@ class SandboxResult:
     timed_out: bool
     execution_time_ms: int
     chart_data: dict | list | None = None
+    table_data: dict | None = None
+    output_objects: list[dict] = field(default_factory=list)
 
 
 @lru_cache(maxsize=1)
@@ -66,7 +68,7 @@ def _to_host_path(path: str) -> str:
 def _prepare_script(code: str, has_dataset: bool) -> str:
     """
     Wstrzykuje środowisko startowe (prelude) oraz automatyczne przechwytywanie
-    obiektów wykresów (epilogue) przed i po kodzie użytkownika.
+    wykresów (Plotly/Matplotlib) i przekształconych tabel (Polars) po kodzie użytkownika.
     """
     if has_dataset:
         prelude = (
@@ -78,20 +80,79 @@ def _prepare_script(code: str, has_dataset: bool) -> str:
             "    import sys\n"
             '    print(f"Błąd ładowania ramki danych: {_e}", file=sys.stderr)\n'
             "    df = pl.DataFrame()\n"
+            "_initial_df_id = id(df)\n"
             "# --- Kod użytkownika ---\n"
         )
     else:
-        prelude = "import polars as pl\nimport numpy as np\ndf = None\n# --- Kod użytkownika ---\n"
+        prelude = (
+            "import polars as pl\n"
+            "import numpy as np\n"
+            "df = None\n"
+            "_initial_df_id = id(df)\n"
+            "# --- Kod użytkownika ---\n"
+        )
 
-    # Epilog: jeśli w skrypcie powstał obiekt `fig` (Plotly), zapisz go do /output/chart.json
     epilogue = (
-        "\n# --- Automatyczne przechwytywanie wykresu (Task 2.4) ---\n"
+        "\n# --- Automatyczne przechwytywanie wszystkich obiektów wyjściowych ---\n"
         "try:\n"
+        "    import json as _json\n"
         "    import os as _os\n"
+        "    import sys as _sys\n"
         "    _os.makedirs('/output', exist_ok=True)\n"
-        "    if 'fig' in locals() and hasattr(fig, 'to_json'):\n"
-        "        with open('/output/chart.json', 'w', encoding='utf-8') as _f:\n"
-        "            _f.write(fig.to_json())\n"
+        "    _objects = []\n"
+        "    if _os.path.exists('/output/chart.json'):\n"
+        "        with open('/output/chart.json', encoding='utf-8') as _cf:\n"
+        "            _objects.append({\n"
+        "                'kind': 'chart',\n"
+        "                'name': 'chart.json',\n"
+        "                'data': _json.load(_cf),\n"
+        "            })\n"
+        "    _user_items = [\n"
+        "        (_k, _v) for _k, _v in list(locals().items()) if not _k.startswith('_')\n"
+        "    ]\n"
+        "    for _k, _v in _user_items:\n"
+        "        if hasattr(_v, 'to_json') and hasattr(_v, 'data') and hasattr(_v, 'layout'):\n"
+        "            _fig_dict = _json.loads(_v.to_json())\n"
+        "            _objects.append({'kind': 'chart', 'name': _k, 'data': _fig_dict})\n"
+        "            if _k == 'fig' and not _os.path.exists('/output/chart.json'):\n"
+        "                with open('/output/chart.json', 'w', encoding='utf-8') as _f:\n"
+        "                    _json.dump(_fig_dict, _f)\n"
+        "    if 'matplotlib.pyplot' in _sys.modules:\n"
+        "        import base64 as _b64\n"
+        "        import io as _io\n"
+        "        import matplotlib.pyplot as _plt\n"
+        "        for _fnum in _plt.get_fignums():\n"
+        "            _buf = _io.BytesIO()\n"
+        "            _plt.figure(_fnum).savefig(_buf, format='png', bbox_inches='tight', dpi=140)\n"
+        "            _objects.append({\n"
+        "                'kind': 'chart',\n"
+        "                'name': f'matplotlib #{_fnum}',\n"
+        "                'data': {\n"
+        "                    'format': 'png',\n"
+        "                    'image_base64': _b64.b64encode(_buf.getvalue()).decode('ascii'),\n"
+        "                },\n"
+        "            })\n"
+        "    for _k, _v in _user_items:\n"
+        "        if isinstance(_v, pl.LazyFrame):\n"
+        "            _v = _v.limit(50).collect()\n"
+        "        if isinstance(_v, pl.DataFrame):\n"
+        "            if _k == 'df' and id(_v) == _initial_df_id:\n"
+        "                continue\n"
+        "            _objects.append({\n"
+        "                'kind': 'table',\n"
+        "                'name': _k,\n"
+        "                'data': {\n"
+        "                    'var_name': _k,\n"
+        "                    'total_rows': _v.height,\n"
+        "                    'total_cols': _v.width,\n"
+        "                    'columns': _v.columns,\n"
+        "                    'dtypes': {c: str(t) for c, t in zip(_v.columns, _v.dtypes)},\n"
+        "                    'rows': _v.head(50).to_dicts(),\n"
+        "                },\n"
+        "            })\n"
+        "    if _objects:\n"
+        "        with open('/output/objects.json', 'w', encoding='utf-8') as _of:\n"
+        "            _of.write(_json.dumps(_objects[:20], default=str))\n"
         "except Exception:\n"
         "    pass\n"
     )
@@ -139,6 +200,8 @@ async def execute_code_in_sandbox(
         f"--cpus={cpus}",
         "--network",
         "none",
+        "--env",
+        "MPLBACKEND=Agg",
         "--tmpfs",
         "/tmp:rw,size=256m",
         "--mount",
@@ -228,7 +291,15 @@ async def execute_code_in_sandbox(
     finally:
         execution_time_ms = int((time.perf_counter() - start_time) * 1000)
 
-    # Odczyt wygenerowanego wykresu lub pliku wyjściowego (Task 2.4)
+    output_objects: list[dict] = []
+    objects_json_path = os.path.join(output_dir, "objects.json")
+    if os.path.exists(objects_json_path):
+        try:
+            with open(objects_json_path, encoding="utf-8") as f:
+                output_objects = json.load(f)
+        except Exception as e:
+            logger.warning("Nie udało się sparsować pliku objects.json: %s", e)
+
     chart_data = None
     chart_json_path = os.path.join(output_dir, "chart.json")
     chart_html_path = os.path.join(output_dir, "chart.html")
@@ -243,10 +314,18 @@ async def execute_code_in_sandbox(
         try:
             with open(chart_html_path, encoding="utf-8") as f:
                 chart_data = {"format": "html", "html": f.read()}
+                output_objects.insert(
+                    0, {"kind": "chart", "name": "chart.html", "data": chart_data}
+                )
         except Exception as e:
             logger.warning("Nie udało się odczytać pliku chart.html: %s", e)
 
-    # Czyszczenie katalogu tymczasowego bieżącego wykonania
+    if chart_data is None:
+        first_chart = next((o["data"] for o in output_objects if o.get("kind") == "chart"), None)
+        chart_data = first_chart
+
+    table_data = next((o["data"] for o in output_objects if o.get("kind") == "table"), None)
+
     shutil.rmtree(output_dir, ignore_errors=True)
 
     return SandboxResult(
@@ -256,4 +335,6 @@ async def execute_code_in_sandbox(
         timed_out=timed_out,
         execution_time_ms=execution_time_ms,
         chart_data=chart_data,
+        table_data=table_data,
+        output_objects=output_objects,
     )

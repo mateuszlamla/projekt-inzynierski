@@ -38,6 +38,8 @@ async def run_sandobx_script(
         stdout=res.stdout,
         stderr=res.stderr,
         chart_data=res.chart_data,
+        table_data=res.table_data,
+        output_objects=res.output_objects,
         execution_time_ms=res.execution_time_ms,
         exit_code=res.exit_code,
         timed_out=res.timed_out,
