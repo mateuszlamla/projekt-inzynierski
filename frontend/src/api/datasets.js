@@ -22,4 +22,9 @@ export const datasetApi = {
     });
     return res.data;
   },
+
+  listDatasets: async () => {
+    const res = await apiClient.get("/datasets");
+    return res.data;
+  },
 };

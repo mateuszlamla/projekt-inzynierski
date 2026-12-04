@@ -1,36 +1,33 @@
 import { create } from "zustand";
 import { datasetApi } from "../api/datasets";
 
-/**
- * Globalny magazyn stanu aktywnego zbioru danych (Sekcja 1 + fundament)
- */
 export const useDatasetStore = create((set, get) => ({
   fileId: null,
   fileName: null,
   columns: [],
+  columnTypes: {},
   rowsCount: 0,
   previewData: [],
+  availableDatasets: [],
   isLoading: false,
   error: null,
 
-  // Podstawowe akcje aktualizacji stanu
-  setDataset: ({ fileId, columns, rowsCount, fileName }) => {
+  setDataset: ({ fileId, columns, columnTypes, rowsCount, fileName }) => {
     set({
       fileId,
       fileName: fileName || fileId,
       columns: columns || [],
+      columnTypes: columnTypes || {},
       rowsCount: rowsCount || 0,
       error: null,
     });
     if (fileId) {
-      get().fetchPreview(100);
+      get().fetchPreview(50);
     }
   },
 
   setPreviewData: (previewData) => set({ previewData }),
-
   setLoading: (isLoading) => set({ isLoading }),
-
   setError: (error) => set({ error }),
 
   clearDataset: () =>
@@ -38,12 +35,57 @@ export const useDatasetStore = create((set, get) => ({
       fileId: null,
       fileName: null,
       columns: [],
+      columnTypes: {},
       rowsCount: 0,
       previewData: [],
       error: null,
     }),
 
-  // Asynchroniczne akcje integracyjne z API
+  fetchDatasets: async () => {
+    try {
+      const res = await datasetApi.listDatasets();
+      const list = res.datasets || [];
+      set({ availableDatasets: list });
+
+      // Auto-select first backend dataset if store is currently empty
+      if (!get().fileId && list.length > 0) {
+        const first = list[0];
+        get().setDataset({
+          fileId: first.file_id,
+          fileName: first.file_id,
+          columns: first.columns,
+          columnTypes: first.column_types,
+          rowsCount: first.rows_count,
+        });
+      }
+      return list;
+    } catch {
+      return [];
+    }
+  },
+
+  selectDataset: async (targetFileId) => {
+    if (!targetFileId) {
+      get().clearDataset();
+      return;
+    }
+    const found = get().availableDatasets.find(
+      (d) => d.file_id === targetFileId
+    );
+    if (found) {
+      get().setDataset({
+        fileId: found.file_id,
+        fileName: found.file_id,
+        columns: found.columns,
+        columnTypes: found.column_types,
+        rowsCount: found.rows_count,
+      });
+    } else {
+      set({ fileId: targetFileId, fileName: targetFileId });
+      await get().fetchPreview(50);
+    }
+  },
+
   uploadFile: async (file) => {
     if (!file) return;
     set({ isLoading: true, error: null });
@@ -53,15 +95,20 @@ export const useDatasetStore = create((set, get) => ({
         fileId: data.file_id,
         fileName: file.name,
         columns: data.columns || [],
+        columnTypes: data.column_types || {},
         rowsCount: data.rows_count || 0,
         isLoading: false,
       });
 
-      // Automatycznie pobierz pierwsze wiersze do podglądu
+      get().fetchDatasets();
+
       try {
         const previewRes = await datasetApi.getViewData(data.file_id, 50);
         if (previewRes && !previewRes.error) {
-          set({ previewData: previewRes.data || [] });
+          set({
+            previewData: previewRes.data || [],
+            columnTypes: previewRes.column_types || data.column_types || {},
+          });
         }
       } catch (e) {
         console.warn("Nie udało się automatycznie pobrać podglądu tabeli", e);
@@ -84,7 +131,12 @@ export const useDatasetStore = create((set, get) => ({
     try {
       const data = await datasetApi.getViewData(fileId, limit);
       if (!data.error) {
-        set({ previewData: data.data || [], columns: data.columns || [] });
+        set({
+          previewData: data.data || [],
+          columns: data.columns || [],
+          columnTypes: data.column_types || {},
+          rowsCount: data.total_rows ?? get().rowsCount,
+        });
       }
     } catch (err) {
       set({ error: err.message || "Błąd pobierania podglądu danych" });

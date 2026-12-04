@@ -13,6 +13,8 @@ AGGREGATION_LABELS = {
     "median": "Mediana",
 }
 
+SAME_COL_VALUE_ALIAS = "__agg_value__"
+
 
 def apply_filters(
     lf: pl.LazyFrame,
@@ -146,13 +148,15 @@ def aggregate_data(
         lf = apply_filters(lf, filters)
 
     agg_norm = (aggregation or "sum").lower()
+    out_y_col = SAME_COL_VALUE_ALIAS if x_col == y_col else y_col
 
     # 2. Obsługa wykresów surowych (brak agregacji, np. scatter plot lub surowy szereg)
     if agg_norm in ["none", "raw"]:
         dtype = schema[y_col]
         if not dtype.is_numeric():
             lf = lf.with_columns(pl.col(y_col).cast(pl.Float64, strict=False))
-        lf = lf.drop_nulls(subset=[x_col, y_col])
+        subset_cols = [x_col] if x_col == y_col else [x_col, y_col]
+        lf = lf.drop_nulls(subset=subset_cols)
 
         if sort_order == "desc":
             lf = lf.sort(by=y_col, descending=True)
@@ -164,6 +168,8 @@ def aggregate_data(
         if limit and limit > 0:
             lf = lf.limit(limit)
 
+        if x_col == y_col:
+            return lf.select([pl.col(x_col), pl.col(y_col).alias(out_y_col)]).collect()
         return lf.select([x_col, y_col]).collect()
 
     # 3. Przygotowanie kolumn i czyszczenie braków (nulls) pod agregację
@@ -171,30 +177,31 @@ def aggregate_data(
         dtype = schema[y_col]
         if not dtype.is_numeric():
             lf = lf.with_columns(pl.col(y_col).cast(pl.Float64, strict=False))
-        lf = lf.drop_nulls(subset=[x_col, y_col])
+        subset_cols = [x_col] if x_col == y_col else [x_col, y_col]
+        lf = lf.drop_nulls(subset=subset_cols)
     else:
         lf = lf.drop_nulls(subset=[x_col])
 
     # 4. Definicja wyrażenia agregującego w Polars
     agg_expressions = {
-        "sum": pl.col(y_col).sum().alias(y_col),
-        "mean": pl.col(y_col).mean().alias(y_col),
-        "count": pl.col(y_col).count().alias(y_col),
-        "min": pl.col(y_col).min().alias(y_col),
-        "max": pl.col(y_col).max().alias(y_col),
-        "median": pl.col(y_col).median().alias(y_col),
+        "sum": pl.col(y_col).sum().alias(out_y_col),
+        "mean": pl.col(y_col).mean().alias(out_y_col),
+        "count": pl.col(y_col).count().alias(out_y_col),
+        "min": pl.col(y_col).min().alias(out_y_col),
+        "max": pl.col(y_col).max().alias(out_y_col),
+        "median": pl.col(y_col).median().alias(out_y_col),
     }
 
-    agg_expr = agg_expressions.get(agg_norm, pl.col(y_col).sum().alias(y_col))
+    agg_expr = agg_expressions.get(agg_norm, pl.col(y_col).sum().alias(out_y_col))
 
     # 5. Wykonanie operacji grupowania
     grouped_lf = lf.group_by(x_col).agg(agg_expr)
 
     # 6. Sortowanie
     if sort_order == "desc":
-        grouped_lf = grouped_lf.sort(by=y_col, descending=True)
+        grouped_lf = grouped_lf.sort(by=out_y_col, descending=True)
     elif sort_order == "asc":
-        grouped_lf = grouped_lf.sort(by=y_col, descending=False)
+        grouped_lf = grouped_lf.sort(by=out_y_col, descending=False)
     elif sort_order == "alpha":
         grouped_lf = grouped_lf.sort(by=x_col, descending=False)
 
@@ -219,7 +226,8 @@ def compute_summary(df: pl.DataFrame, y_col: str) -> dict[str, Any]:
             "max": 0.0,
         }
 
-    s = df[y_col]
+    target_col = SAME_COL_VALUE_ALIAS if SAME_COL_VALUE_ALIAS in df.columns else y_col
+    s = df[target_col]
     total_sum = s.sum()
     mean_val = s.mean()
     min_val = s.min()

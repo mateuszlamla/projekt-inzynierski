@@ -43,3 +43,14 @@ class DatasetRegistry:
         raise DatasetNotFoundError(
             f"Plik '{file_id}' nie został znaleziony w pamięci ani w magazynie storage."
         )
+
+    def list_datasets(self) -> list[dict]:
+        return [
+            {
+                "file_id": m.file_id,
+                "columns": list(m.columns.keys()),
+                "column_types": m.columns,
+                "rows_count": m.rows_count,
+            }
+            for m in self._managers.values()
+        ]
