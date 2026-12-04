@@ -87,6 +87,9 @@ export function buildPlotlyData({
   effY,
   aggregation,
   datasetToUse,
+  isBackendData = false,
+  counts = null,
+  meta = null,
   colorHex,
   palette,
   theme,
@@ -109,8 +112,8 @@ export function buildPlotlyData({
         },
         text: showValues
           ? values.map((v) =>
-              typeof v === "number" ? v.toLocaleString() : v
-            )
+            typeof v === "number" ? v.toLocaleString() : v
+          )
           : undefined,
         textposition: showValues ? "auto" : undefined,
         hovertemplate: isHoriz
@@ -129,33 +132,56 @@ export function buildPlotlyData({
         marker: { color: colorHex || "#1d4ed8", size: 8 },
         text: showValues
           ? values.map((v) =>
-              typeof v === "number" ? v.toLocaleString() : v
-            )
+            typeof v === "number" ? v.toLocaleString() : v
+          )
           : undefined,
         textposition: showValues ? "top center" : undefined,
         hovertemplate: `<b>%{x}</b><br>${effY}: %{y:,.2f}<extra></extra>`,
       },
     ];
   } else if (chartType === "scatter") {
-    const rawX = datasetToUse.map((r) => Number(r[effX]) || 0);
-    const rawY = datasetToUse.map((r) => Number(r[effY]) || 0);
+    const rawX = isBackendData
+      ? labels
+      : datasetToUse.map((r) => Number(r[effX]) || 0);
+    const rawY = isBackendData
+      ? values
+      : datasetToUse.map((r) => Number(r[effY]) || 0);
+
+    const isBinned = Boolean(meta?.binning?.binned && counts?.length);
+
     return [
       {
-        type: "scatter",
+        type: "scattergl",
         mode: "markers",
         x: rawX,
         y: rawY,
-        marker: {
-          color: colorHex || "#10b981",
-          size: 10,
-          opacity: 0.85,
-          line: { color: colorHex ? `${colorHex}dd` : "#047857", width: 1.5 },
-        },
-        text: showValues
-          ? rawY.map((v) => (typeof v === "number" ? v.toLocaleString() : v))
-          : undefined,
+        marker: isBinned
+          ? {
+            color: counts,
+            colorscale: palette === "coolwarm" ? "RdBu" : "Viridis",
+            showscale: true,
+            size: 8,
+            opacity: 0.9,
+            colorbar: { title: "Gęstość", thickness: 12 },
+          }
+          : {
+            color: colorHex || "#10b981",
+            size: 9,
+            opacity: 0.85,
+            line: {
+              color: colorHex ? `${colorHex}dd` : "#047857",
+              width: 1,
+            },
+          },
+        customdata: isBinned ? counts : undefined,
+        text:
+          showValues && !isBinned
+            ? rawY.map((v) => (typeof v === "number" ? v.toLocaleString() : v))
+            : undefined,
         textposition: showValues ? "top center" : undefined,
-        hovertemplate: `${effX}: %{x}<br>${effY}: %{y}<extra></extra>`,
+        hovertemplate: isBinned
+          ? `${effX}: %{x:.2f}<br>${effY}: %{y:.2f}<br><b>Punkty w koszyku: %{customdata}</b><extra></extra>`
+          : `${effX}: %{x}<br>${effY}: %{y}<extra></extra>`,
       },
     ];
   } else if (chartType === "pie") {
@@ -183,18 +209,18 @@ export function buildPlotlyData({
           chunks.length > 0
             ? chunks
             : [
-                [1, 2, 3],
-                [4, 5, 6],
-              ],
+              [1, 2, 3],
+              [4, 5, 6],
+            ],
         colorscale:
           palette === "coolwarm"
             ? "RdBu"
             : palette === "vibrant"
               ? "Plasma"
               : [
-                  [0, theme === "dark" ? "#1e293b" : "#f8fafc"],
-                  [1, colorHex || "#a855f7"],
-                ],
+                [0, theme === "dark" ? "#1e293b" : "#f8fafc"],
+                [1, colorHex || "#a855f7"],
+              ],
       },
     ];
   }

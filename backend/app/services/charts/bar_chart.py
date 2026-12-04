@@ -2,7 +2,12 @@ import polars as pl
 
 from app.exceptions import InvalidRequestError
 from app.schemas.charts import BarChartRequest
-from app.services.charts.aggregation import AGGREGATION_LABELS, aggregate_data, compute_summary
+from app.services.charts.aggregation import (
+    AGGREGATION_LABELS,
+    SAME_COL_VALUE_ALIAS,
+    aggregate_data,
+    compute_summary,
+)
 from app.services.charts.code_generation import generate_bar_code_polars
 from app.services.charts.rendering import render_bar_png
 
@@ -29,8 +34,9 @@ def build_bar_chart(lf: pl.LazyFrame, req: BarChartRequest) -> dict:
     if len(df_agg) == 0:
         raise InvalidRequestError("Brak danych po agregacji")
 
+    val_col = SAME_COL_VALUE_ALIAS if SAME_COL_VALUE_ALIAS in df_agg.columns else req.y_col
     cats = [str(c) for c in df_agg[req.x_col].to_list()]
-    vals = [float(v) if v is not None else 0.0 for v in df_agg[req.y_col].to_list()]
+    vals = [float(v) if v is not None else 0.0 for v in df_agg[val_col].to_list()]
     agg_name = AGGREGATION_LABELS.get(req.aggregation, "Wartość")
 
     title = _label(req.title, f"{agg_name} {req.y_col} wg {req.x_col}")

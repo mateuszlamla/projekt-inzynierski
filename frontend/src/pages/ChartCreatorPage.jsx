@@ -1,4 +1,4 @@
-import { useState, useMemo } from "react";
+import { useState, useMemo, useEffect } from "react";
 import { useDatasetStore } from "../store/useDatasetStore";
 import { useChartStore } from "../store/useChartStore";
 import { SAMPLE_DATASET } from "../components/charts/chartConstants";
@@ -14,8 +14,28 @@ import { ChartRecommendations } from "../components/charts/ChartRecommendations"
 import { ChartPreview } from "../components/charts/ChartPreview";
 import { ChartStylePanel } from "../components/charts/ChartStylePanel";
 
+function getColumnMeta(dtype = "") {
+  const lower = dtype.toLowerCase();
+  if (lower.includes("int") || lower.includes("float") || lower.includes("decimal")) {
+    return { type: "number", icon: "#" };
+  }
+  if (lower.includes("date") || lower.includes("time")) {
+    return { type: "date", icon: "📅" };
+  }
+  if (lower.includes("bool")) {
+    return { type: "boolean", icon: "?" };
+  }
+  return { type: "category", icon: "Abc" };
+}
+
 export default function ChartCreatorPage() {
-  const { fileId, columns, previewData, uploadFile } = useDatasetStore();
+  const {
+    fileId,
+    columns,
+    columnTypes,
+    uploadFile,
+    fetchDatasets,
+  } = useDatasetStore();
 
   const {
     chartType,
@@ -34,63 +54,100 @@ export default function ChartCreatorPage() {
     orientation,
     sortOrder,
     limit,
+    filters,
+    downsample,
+    downsampleThreshold,
+    rawData,
     isLoading,
     isSuggesting,
+    fetchChartData,
     fetchSuggestions,
     generateChart,
   } = useChartStore();
 
-  const [activeTab, setActiveTab] = useState("visual"); // visual | code
-  const [renderEngine, setRenderEngine] = useState("plotly"); // plotly | static
+  const [activeTab, setActiveTab] = useState("visual");
+  const [renderEngine, setRenderEngine] = useState("plotly");
   const [uploadLoading, setUploadLoading] = useState(false);
   const [interactionEvent, setInteractionEvent] = useState(null);
   const [isStylePanelOpen, setIsStylePanelOpen] = useState(true);
 
-  // Użyj kolumn z wgranego pliku lub domyślnych z szablonu demo
+  // Sync available datasets on mount (e.g. uploaded earlier in PipelinePage)
+  useEffect(() => {
+    fetchDatasets();
+  }, [fetchDatasets]);
+
   const activeColumns = useMemo(() => {
     if (columns && columns.length > 0) {
-      return columns.map((c) => ({ name: c, type: "data", icon: "•" }));
+      return columns.map((c) => {
+        const dtype = columnTypes?.[c] || "";
+        const meta = getColumnMeta(dtype);
+        return { name: c, dtype, ...meta };
+      });
     }
     return [
-      { name: "region", type: "category", icon: "Abc" },
-      { name: "sprzedaz_pln", type: "number", icon: "#" },
-      { name: "kategoria", type: "category", icon: "Abc" },
-      { name: "data_zamowienia", type: "date", icon: "📅" },
-      { name: "marza_procent", type: "number", icon: "%" },
-      { name: "ilosc_sztuk", type: "number", icon: "#" },
+      { name: "region", dtype: "String", type: "category", icon: "Abc" },
+      { name: "sprzedaz_pln", dtype: "Float64", type: "number", icon: "#" },
+      { name: "kategoria", dtype: "String", type: "category", icon: "Abc" },
+      { name: "data_zamowienia", dtype: "Date", type: "date", icon: "📅" },
+      { name: "marza_procent", dtype: "Float64", type: "number", icon: "%" },
+      { name: "ilosc_sztuk", dtype: "Int64", type: "number", icon: "#" },
     ];
-  }, [columns]);
+  }, [columns, columnTypes]);
 
-  // Efektywne kolumny X i Y — jeśli użytkownik jeszcze nie kliknął, przyjmujemy pierwsze 2 kolumny
-  const effX = xAxis || activeColumns[0]?.name || "region";
+  // Ignore stale axis names that belong to a previously loaded CSV
+  const validColNames = useMemo(
+    () => new Set(activeColumns.map((c) => c.name)),
+    [activeColumns]
+  );
+  const safeX = xAxis && validColNames.has(xAxis) ? xAxis : "";
+  const safeY = yAxis && validColNames.has(yAxis) ? yAxis : "";
+
+  const effX = safeX || activeColumns[0]?.name || "region";
   const effY =
-    yAxis ||
+    safeY ||
     (activeColumns[1]?.name !== effX
       ? activeColumns[1]?.name
       : activeColumns[0]?.name) ||
     "sprzedaz_pln";
 
-  // Aktywne źródło danych: wgrane wiersze lub szablon demo
-  const datasetToUse = useMemo(() => {
-    if (previewData && previewData.length > 0) {
-      return previewData;
-    }
-    return SAMPLE_DATASET;
-  }, [previewData]);
+  // Fetch full Polars-aggregated / downsampled data from backend whenever config changes
+  useEffect(() => {
+    if (!fileId || !effX || !effY) return;
+    const timer = setTimeout(() => {
+      fetchChartData(fileId, effX, effY);
+    }, 150);
+    return () => clearTimeout(timer);
+  }, [
+    fileId,
+    effX,
+    effY,
+    aggregation,
+    chartType,
+    sortOrder,
+    limit,
+    filters,
+    downsample,
+    downsampleThreshold,
+    fetchChartData,
+  ]);
 
-  // Dynamiczne grupowanie, agregacja, sortowanie i limitowanie w locie
   const aggregatedData = useMemo(() => {
+    if (fileId) {
+      return {
+        labels: rawData?.x || [],
+        values: rawData?.y || [],
+      };
+    }
     return computeAggregatedData(
-      datasetToUse,
+      SAMPLE_DATASET,
       effX,
       effY,
       aggregation,
       sortOrder,
       limit
     );
-  }, [datasetToUse, effX, effY, aggregation, sortOrder, limit]);
+  }, [fileId, rawData, effX, effY, aggregation, sortOrder, limit]);
 
-  // Obliczenie serii danych Plotly na podstawie zagregowanych wartości
   const plotlyPlotData = useMemo(() => {
     return buildPlotlyData({
       aggregatedData,
@@ -98,7 +155,10 @@ export default function ChartCreatorPage() {
       effX,
       effY,
       aggregation,
-      datasetToUse,
+      datasetToUse: SAMPLE_DATASET,
+      isBackendData: Boolean(fileId),
+      counts: fileId ? rawData?.counts : null,
+      meta: fileId ? rawData?.meta : null,
       colorHex,
       palette,
       theme,
@@ -111,7 +171,8 @@ export default function ChartCreatorPage() {
     effX,
     effY,
     aggregation,
-    datasetToUse,
+    fileId,
+    rawData,
     colorHex,
     palette,
     theme,
@@ -119,7 +180,6 @@ export default function ChartCreatorPage() {
     orientation,
   ]);
 
-  // Obliczenie konfiguracji wyglądu (layout) Plotly
   const plotlyLayout = useMemo(() => {
     return buildPlotlyLayout({
       effX,
@@ -159,7 +219,7 @@ export default function ChartCreatorPage() {
   ]);
 
   const handleQuickUpload = async (e) => {
-    const file = e.target.files[0];
+    const file = e.target.files?.[0];
     if (!file) return;
     setUploadLoading(true);
     try {
@@ -168,6 +228,7 @@ export default function ChartCreatorPage() {
       console.error(err);
     } finally {
       setUploadLoading(false);
+      e.target.value = "";
     }
   };
 
@@ -176,7 +237,7 @@ export default function ChartCreatorPage() {
       alert("Najpierw wgraj plik CSV!");
       return;
     }
-    generateChart(fileId);
+    generateChart(fileId, effX, effY);
   };
 
   const handleGetSuggestions = () => {
@@ -212,7 +273,6 @@ export default function ChartCreatorPage() {
 
   return (
     <div className="flex h-full w-full bg-slate-100 font-sans overflow-hidden">
-      {/* 1. LEWY PANEL: Kolumny i szybki import */}
       <ChartSidebar
         activeColumns={activeColumns}
         effX={effX}
@@ -221,7 +281,6 @@ export default function ChartCreatorPage() {
         onQuickUpload={handleQuickUpload}
       />
 
-      {/* 2. ŚRODKOWY OBSZAR ROBOCZY */}
       <div className="flex-1 flex flex-col h-full overflow-hidden bg-slate-50">
         <ChartToolbar
           renderEngine={renderEngine}
@@ -259,7 +318,6 @@ export default function ChartCreatorPage() {
         />
       </div>
 
-      {/* 3. PRAWY PANEL: Formatowanie i styl */}
       {isStylePanelOpen && (
         <ChartStylePanel onClose={() => setIsStylePanelOpen(false)} />
       )}

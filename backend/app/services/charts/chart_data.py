@@ -3,7 +3,7 @@ import time
 import polars as pl
 
 from app.schemas.charts import ChartDataRequest
-from app.services.charts.aggregation import aggregate_data, compute_summary
+from app.services.charts.aggregation import SAME_COL_VALUE_ALIAS, aggregate_data, compute_summary
 from app.services.charts.binning import DEFAULT_SCATTER_THRESHOLD, bin_2d
 from app.services.charts.downsampling import downsample_lttb
 from app.services.charts.line_chart import AUTO_DOWNSAMPLE_POINTS
@@ -53,8 +53,9 @@ def build_chart_data(lf: pl.LazyFrame, req: ChartDataRequest) -> dict:
         filters=filters,
     )
 
+    val_col = SAME_COL_VALUE_ALIAS if SAME_COL_VALUE_ALIAS in df_agg.columns else req.y_col
     cats = [_serialize_x(v) for v in df_agg[req.x_col].to_list()]
-    vals = [float(v) if v is not None else 0.0 for v in df_agg[req.y_col].to_list()]
+    vals = [float(v) if v is not None else 0.0 for v in df_agg[val_col].to_list()]
     summary = compute_summary(df_agg, req.y_col)
 
     threshold = req.downsample_threshold or 1000

@@ -71,9 +71,12 @@ export const useChartStore = create((set, get) => ({
     }),
 
   // Asynchroniczne pobieranie surowych danych wykresu (Task 1.2 - JSON zamiast PNG)
-  fetchChartData: async (fileId) => {
+  fetchChartData: async (fileId, xColOverride, yColOverride) => {
     const state = get();
-    if (!fileId || !state.xAxis || !state.yAxis) {
+    const xCol = xColOverride || state.xAxis;
+    const yCol = yColOverride || state.yAxis;
+
+    if (!fileId || !xCol || !yCol) {
       set({ error: "Wybierz plik oraz kolumny osi X i Y" });
       return;
     }
@@ -83,9 +86,9 @@ export const useChartStore = create((set, get) => ({
     try {
       const payload = {
         file_id: fileId,
-        x_col: state.xAxis,
-        y_col: state.yAxis,
-        aggregation: state.aggregation,
+        x_col: xCol,
+        y_col: yCol,
+        aggregation: state.chartType === "scatter" ? "raw" : state.aggregation,
         sort_order: state.sortOrder,
         limit: state.limit === "all" ? null : parseInt(state.limit, 10),
         chart_type: state.chartType,
@@ -160,9 +163,12 @@ export const useChartStore = create((set, get) => ({
   },
 
   // Asynchroniczne generowanie wykresu
-  generateChart: async (fileId) => {
+  generateChart: async (fileId, xColOverride, yColOverride) => {
     const state = get();
-    if (!fileId || !state.xAxis || !state.yAxis) {
+    const xCol = xColOverride || state.xAxis;
+    const yCol = yColOverride || state.yAxis;
+
+    if (!fileId || !xCol || !yCol) {
       set({ error: "Wybierz plik oraz kolumny osi X i Y" });
       return;
     }
@@ -173,8 +179,8 @@ export const useChartStore = create((set, get) => ({
       if (state.chartType === "bar") {
         const payload = {
           file_id: fileId,
-          x_col: state.xAxis,
-          y_col: state.yAxis,
+          x_col: xCol,
+          y_col: yCol,
           aggregation: state.aggregation,
           sort_order: state.sortOrder,
           limit: state.limit === "all" ? null : parseInt(state.limit, 10),
@@ -208,8 +214,8 @@ export const useChartStore = create((set, get) => ({
       } else if (state.chartType === "line") {
         const res = await chartApi.getLineChart(
           fileId,
-          state.xAxis,
-          state.yAxis,
+          xCol,
+          yCol,
         );
         if (res.error) {
           set({ error: res.error, isLoading: false });

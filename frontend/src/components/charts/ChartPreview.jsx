@@ -21,9 +21,12 @@ export function ChartPreview({
     theme,
     chartImage,
     summary,
+    rawData,
     isLoading,
     error,
   } = useChartStore();
+
+  const meta = fileId ? rawData?.meta : null;
 
   const isDark = theme === "dark";
 
@@ -57,11 +60,10 @@ export function ChartPreview({
       <div className="flex-1 p-6 overflow-y-auto flex items-center justify-center">
         {activeTab === "visual" ? (
           <div
-            className={`w-full max-w-5xl rounded-2xl p-6 shadow-sm flex flex-col items-center min-h-[460px] transition-all duration-200 ${
-              isDark
-                ? "bg-slate-900 border border-slate-800 text-white"
-                : "bg-white border border-slate-200 text-slate-800"
-            }`}
+            className={`w-full max-w-5xl rounded-2xl p-6 shadow-sm flex flex-col items-center min-h-[460px] transition-all duration-200 ${isDark
+              ? "bg-slate-900 border border-slate-800 text-white"
+              : "bg-white border border-slate-200 text-slate-800"
+              }`}
           >
             <div className="w-full flex items-center justify-between border-b border-slate-100 pb-3 mb-4">
               <div>
@@ -76,7 +78,24 @@ export function ChartPreview({
                     : "Silnik Matplotlib — statyczny zrzut obrazu Base64 z serwera"}
                 </p>
               </div>
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-2 flex-wrap justify-end">
+                {meta?.execution_time_ms !== undefined && (
+                  <span className="text-[11px] bg-emerald-500/15 text-emerald-600 border border-emerald-500/30 px-2.5 py-1 rounded-md font-mono font-semibold">
+                    ⚡ Polars: {meta.execution_time_ms} ms
+                  </span>
+                )}
+                {meta?.downsampling?.downsampled && (
+                  <span className="text-[11px] bg-blue-500/15 text-blue-600 border border-blue-500/30 px-2.5 py-1 rounded-md font-semibold">
+                    LTTB: {meta.downsampling.original_points.toLocaleString()} →{" "}
+                    {meta.downsampling.points_count.toLocaleString()} pkt
+                  </span>
+                )}
+                {meta?.binning?.binned && (
+                  <span className="text-[11px] bg-amber-500/15 text-amber-600 border border-amber-500/30 px-2.5 py-1 rounded-md font-semibold">
+                    Binning 2D: {meta.binning.original_points.toLocaleString()}{" "}
+                    → {meta.binning.points_count.toLocaleString()} koszyków
+                  </span>
+                )}
                 <span className="text-[11px] bg-slate-100 text-slate-600 px-2.5 py-1 rounded-md font-medium">
                   {renderEngine === "plotly" ? "WebGL / SVG" : "PNG"}
                 </span>
