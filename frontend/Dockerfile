@@ -8,7 +8,7 @@ RUN npm install
 COPY . .
 
 EXPOSE 5173
-CMD ["npm", "run", "dev", "--", "--host", "0.0.0.0"]
+CMD ["sh", "-c", "npm install && npm run dev -- --host 0.0.0.0"]
 
 # Etap budowania wersji produkcyjnej
 FROM node:20-alpine AS build
