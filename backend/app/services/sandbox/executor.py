@@ -209,6 +209,7 @@ async def execute_code_in_sandbox(
     ]
 
     has_dataset = False
+    staged_dataset_path: str | None = None
     if dataset_path:
         abs_path = os.path.abspath(dataset_path).replace("\\", "/")
         if not os.path.exists(abs_path):
@@ -220,10 +221,23 @@ async def execute_code_in_sandbox(
                 timed_out=False,
                 execution_time_ms=0,
             )
+
+        mount_src_path = abs_path
+        if _get_container_app_host_path() and not (
+            abs_path == "/app" or abs_path.startswith("/app/")
+        ):
+            staging_dir = os.path.abspath(
+                os.path.join(settings.storage_dir, "..", "sandbox_inputs")
+            ).replace("\\", "/")
+            os.makedirs(staging_dir, exist_ok=True)
+            staged_dataset_path = f"{staging_dir}/staged_{run_id}.parquet"
+            shutil.copy2(abs_path, staged_dataset_path)
+            mount_src_path = staged_dataset_path
+
         cmd.extend(
             [
                 "--mount",
-                f"type=bind,src={_to_host_path(abs_path)},dst=/data/dataset.parquet,readonly",
+                f"type=bind,src={_to_host_path(mount_src_path)},dst=/data/dataset.parquet,readonly",
             ]
         )
         has_dataset = True
@@ -327,6 +341,11 @@ async def execute_code_in_sandbox(
     table_data = next((o["data"] for o in output_objects if o.get("kind") == "table"), None)
 
     shutil.rmtree(output_dir, ignore_errors=True)
+    if staged_dataset_path and os.path.exists(staged_dataset_path):
+        try:
+            os.remove(staged_dataset_path)
+        except OSError:
+            pass
 
     return SandboxResult(
         stdout=stdout,
