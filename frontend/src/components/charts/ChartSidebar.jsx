@@ -5,6 +5,8 @@ export function ChartSidebar({
   activeColumns,
   effX,
   effY,
+  effColor,
+  effSize,
   uploadLoading,
   onQuickUpload,
 }) {
@@ -17,6 +19,11 @@ export function ChartSidebar({
     selectDataset,
   } = useDatasetStore();
   const setAxis = useChartStore((s) => s.setAxis);
+
+  const handleDragStart = (e, colName) => {
+    e.dataTransfer.setData("text/plain", colName);
+    e.dataTransfer.effectAllowed = "copy";
+  };
 
   return (
     <div className="w-80 bg-slate-900 text-slate-100 flex flex-col border-r border-slate-800 shrink-0">
@@ -52,63 +59,98 @@ export function ChartSidebar({
         )}
 
         <p className="text-xs text-slate-400">
-          Kliknij przycisk X lub Y przy kolumnie, aby zmienić osie
+          Przeciągnij kolumnę na strefę wykresu lub użyj skrótów X / Y / G / S
         </p>
       </div>
 
       <div className="p-4 flex-1 overflow-y-auto space-y-2">
-        {activeColumns.map((col) => (
-          <div
-            key={col.name}
-            className={`flex items-center justify-between p-2.5 rounded-lg text-sm transition-all shadow-xs border ${effX === col.name
-                ? "bg-purple-950/60 border-purple-500"
-                : effY === col.name
-                  ? "bg-blue-950/60 border-blue-500"
-                  : "bg-slate-800 hover:bg-slate-700/80 border-slate-700"
-              }`}
-          >
-            <div className="flex items-center gap-2.5 min-w-0">
-              <span
-                className="w-6 h-6 rounded bg-slate-700 text-slate-300 text-xs font-mono flex items-center justify-center font-bold shrink-0"
-                title={col.dtype || col.type}
-              >
-                {col.icon}
-              </span>
-              <div className="min-w-0">
-                <span className="font-medium text-slate-200 block truncate">
-                  {col.name}
+        {activeColumns.map((col) => {
+          const isX = effX === col.name;
+          const isY = effY === col.name;
+          const isG = effColor === col.name;
+          const isS = effSize === col.name;
+
+          return (
+            <div
+              key={col.name}
+              draggable
+              onDragStart={(e) => handleDragStart(e, col.name)}
+              className={`flex items-center justify-between p-2.5 rounded-lg text-sm transition-all shadow-xs border cursor-grab active:cursor-grabbing ${isX
+                  ? "bg-purple-950/60 border-purple-500"
+                  : isY
+                    ? "bg-blue-950/60 border-blue-500"
+                    : isG
+                      ? "bg-emerald-950/60 border-emerald-500"
+                      : isS
+                        ? "bg-amber-950/60 border-amber-500"
+                        : "bg-slate-800 hover:bg-slate-700/80 border-slate-700"
+                }`}
+            >
+              <div className="flex items-center gap-2 min-w-0">
+                <span className="text-slate-500 text-xs select-none">⋮⋮</span>
+                <span
+                  className="w-6 h-6 rounded bg-slate-700 text-slate-300 text-xs font-mono flex items-center justify-center font-bold shrink-0"
+                  title={col.dtype || col.type}
+                >
+                  {col.icon}
                 </span>
-                {col.dtype && (
-                  <span className="text-[10px] font-mono text-slate-400 block truncate">
-                    {col.dtype}
+                <div className="min-w-0">
+                  <span className="font-medium text-slate-200 block truncate">
+                    {col.name}
                   </span>
-                )}
+                  {col.dtype && (
+                    <span className="text-[10px] font-mono text-slate-400 block truncate">
+                      {col.dtype}
+                    </span>
+                  )}
+                </div>
+              </div>
+
+              <div className="flex items-center gap-1 shrink-0 ml-2">
+                <button
+                  onClick={() => setAxis("xAxis", col.name)}
+                  className={`text-[10px] px-1.5 py-0.5 rounded font-mono font-bold transition-all cursor-pointer ${isX
+                      ? "bg-purple-600 text-white shadow-xs"
+                      : "bg-slate-700 text-slate-300 hover:bg-purple-900/60 hover:text-purple-200"
+                    }`}
+                  title="Przypisz do osi X"
+                >
+                  X
+                </button>
+                <button
+                  onClick={() => setAxis("yAxis", col.name)}
+                  className={`text-[10px] px-1.5 py-0.5 rounded font-mono font-bold transition-all cursor-pointer ${isY
+                      ? "bg-blue-600 text-white shadow-xs"
+                      : "bg-slate-700 text-slate-300 hover:bg-blue-900/60 hover:text-blue-200"
+                    }`}
+                  title="Przypisz do osi Y"
+                >
+                  Y
+                </button>
+                <button
+                  onClick={() => setAxis("color", isG ? "" : col.name)}
+                  className={`text-[10px] px-1.5 py-0.5 rounded font-mono font-bold transition-all cursor-pointer ${isG
+                      ? "bg-emerald-600 text-white shadow-xs"
+                      : "bg-slate-700 text-slate-300 hover:bg-emerald-900/60 hover:text-emerald-200"
+                    }`}
+                  title="Kolor / Grupowanie serii"
+                >
+                  G
+                </button>
+                <button
+                  onClick={() => setAxis("size", isS ? "" : col.name)}
+                  className={`text-[10px] px-1.5 py-0.5 rounded font-mono font-bold transition-all cursor-pointer ${isS
+                      ? "bg-amber-600 text-white shadow-xs"
+                      : "bg-slate-700 text-slate-300 hover:bg-amber-900/60 hover:text-amber-200"
+                    }`}
+                  title="Rozmiar znaczników (Size)"
+                >
+                  S
+                </button>
               </div>
             </div>
-            <div className="flex items-center gap-1.5 shrink-0 ml-2">
-              <button
-                onClick={() => setAxis("xAxis", col.name)}
-                className={`text-[10px] px-2 py-0.5 rounded font-mono font-bold transition-all cursor-pointer ${effX === col.name
-                    ? "bg-purple-600 text-white shadow-xs"
-                    : "bg-slate-700 text-slate-300 hover:bg-purple-900/60 hover:text-purple-200"
-                  }`}
-                title="Przypisz do osi X"
-              >
-                X
-              </button>
-              <button
-                onClick={() => setAxis("yAxis", col.name)}
-                className={`text-[10px] px-2 py-0.5 rounded font-mono font-bold transition-all cursor-pointer ${effY === col.name
-                    ? "bg-blue-600 text-white shadow-xs"
-                    : "bg-slate-700 text-slate-300 hover:bg-blue-900/60 hover:text-blue-200"
-                  }`}
-                title="Przypisz do osi Y"
-              >
-                Y
-              </button>
-            </div>
-          </div>
-        ))}
+          );
+        })}
       </div>
 
       <div className="p-3 border-t border-slate-800 bg-slate-950/40 text-xs text-slate-400 space-y-2">
