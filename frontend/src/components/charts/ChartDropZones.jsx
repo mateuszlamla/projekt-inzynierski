@@ -1,23 +1,57 @@
+import { useState } from "react";
 import { useChartStore } from "../../store/useChartStore";
 
 export function ChartDropZones({
   effX,
   effY,
+  effColor,
+  effSize,
   fileId,
   isLoading,
   isSuggesting,
   onGenerate,
   onGetSuggestions,
 }) {
-  const { xAxis, yAxis, color, aggregation, setAxis, updateConfig } =
-    useChartStore();
+  const { xAxis, yAxis, aggregation, setAxis, updateConfig } = useChartStore();
+  const [activeDropZone, setActiveDropZone] = useState(null);
+
+  const handleDragOver = (e, zoneKey) => {
+    e.preventDefault();
+    e.dataTransfer.dropEffect = "copy";
+    if (activeDropZone !== zoneKey) {
+      setActiveDropZone(zoneKey);
+    }
+  };
+
+  const handleDragLeave = (zoneKey) => {
+    if (activeDropZone === zoneKey) {
+      setActiveDropZone(null);
+    }
+  };
+
+  const handleDrop = (e, axisKey) => {
+    e.preventDefault();
+    setActiveDropZone(null);
+    const colName = e.dataTransfer.getData("text/plain");
+    if (colName) {
+      setAxis(axisKey, colName);
+    }
+  };
 
   return (
-    <div className="p-4 bg-white border-b border-slate-200 grid grid-cols-4 gap-4 shrink-0 shadow-xs">
+    <div className="p-4 bg-white border-b border-slate-200 grid grid-cols-5 gap-3 shrink-0 shadow-xs">
       {/* OŚ X */}
-      <div className="border-2 border-dashed border-purple-200 bg-purple-50/40 rounded-xl p-3 flex flex-col justify-between">
+      <div
+        onDragOver={(e) => handleDragOver(e, "xAxis")}
+        onDragLeave={() => handleDragLeave("xAxis")}
+        onDrop={(e) => handleDrop(e, "xAxis")}
+        className={`border-2 border-dashed rounded-xl p-3 flex flex-col justify-between transition-all ${activeDropZone === "xAxis"
+            ? "border-purple-500 bg-purple-100/70 ring-2 ring-purple-300 scale-[1.01]"
+            : "border-purple-200 bg-purple-50/40"
+          }`}
+      >
         <span className="text-[11px] font-bold uppercase tracking-wider text-purple-700">
-          Oś X (Wymiar / Grupowanie)
+          Oś X (Wymiar)
         </span>
         <div className="mt-2 flex items-center justify-between bg-white border border-purple-200 px-2.5 py-1.5 rounded-lg shadow-xs">
           <span className="text-xs font-semibold text-purple-900 truncate">
@@ -36,9 +70,17 @@ export function ChartDropZones({
       </div>
 
       {/* OŚ Y */}
-      <div className="border-2 border-dashed border-blue-200 bg-blue-50/40 rounded-xl p-3 flex flex-col justify-between">
-        <div className="flex items-center justify-between">
-          <span className="text-[11px] font-bold uppercase tracking-wider text-blue-700">
+      <div
+        onDragOver={(e) => handleDragOver(e, "yAxis")}
+        onDragLeave={() => handleDragLeave("yAxis")}
+        onDrop={(e) => handleDrop(e, "yAxis")}
+        className={`border-2 border-dashed rounded-xl p-3 flex flex-col justify-between transition-all ${activeDropZone === "yAxis"
+            ? "border-blue-500 bg-blue-100/70 ring-2 ring-blue-300 scale-[1.01]"
+            : "border-blue-200 bg-blue-50/40"
+          }`}
+      >
+        <div className="flex items-center justify-between gap-1">
+          <span className="text-[11px] font-bold uppercase tracking-wider text-blue-700 truncate">
             Oś Y (Miara)
           </span>
           <select
@@ -71,18 +113,62 @@ export function ChartDropZones({
       </div>
 
       {/* KOLOR / GRUPA */}
-      <div className="border-2 border-dashed border-emerald-200 bg-emerald-50/40 rounded-xl p-3 flex flex-col justify-between">
+      <div
+        onDragOver={(e) => handleDragOver(e, "color")}
+        onDragLeave={() => handleDragLeave("color")}
+        onDrop={(e) => handleDrop(e, "color")}
+        className={`border-2 border-dashed rounded-xl p-3 flex flex-col justify-between transition-all ${activeDropZone === "color"
+            ? "border-emerald-500 bg-emerald-100/70 ring-2 ring-emerald-300 scale-[1.01]"
+            : "border-emerald-200 bg-emerald-50/40"
+          }`}
+      >
         <span className="text-[11px] font-bold uppercase tracking-wider text-emerald-700">
           Kolor / Grupa
         </span>
         <div className="mt-2 flex items-center justify-between bg-white border border-emerald-200 px-2.5 py-1.5 rounded-lg shadow-xs">
-          <span className="text-xs font-semibold text-slate-800 truncate">
-            {color || "Domyślny fiolet"}
+          <span
+            className={`text-xs font-semibold truncate ${effColor ? "text-emerald-900" : "text-slate-400 italic"
+              }`}
+          >
+            {effColor || "Upuść kolumnę..."}
           </span>
-          {color && (
+          {effColor && (
             <button
               onClick={() => setAxis("color", "")}
               className="text-slate-400 hover:text-slate-600 text-xs ml-1 cursor-pointer font-bold"
+              title="Usuń grupowanie"
+            >
+              ×
+            </button>
+          )}
+        </div>
+      </div>
+
+      {/* ROZMIAR (SIZE) */}
+      <div
+        onDragOver={(e) => handleDragOver(e, "size")}
+        onDragLeave={() => handleDragLeave("size")}
+        onDrop={(e) => handleDrop(e, "size")}
+        className={`border-2 border-dashed rounded-xl p-3 flex flex-col justify-between transition-all ${activeDropZone === "size"
+            ? "border-amber-500 bg-amber-100/70 ring-2 ring-amber-300 scale-[1.01]"
+            : "border-amber-200 bg-amber-50/40"
+          }`}
+      >
+        <span className="text-[11px] font-bold uppercase tracking-wider text-amber-700">
+          Rozmiar (Size)
+        </span>
+        <div className="mt-2 flex items-center justify-between bg-white border border-amber-200 px-2.5 py-1.5 rounded-lg shadow-xs">
+          <span
+            className={`text-xs font-semibold truncate ${effSize ? "text-amber-900" : "text-slate-400 italic"
+              }`}
+          >
+            {effSize || "Upuść miarę..."}
+          </span>
+          {effSize && (
+            <button
+              onClick={() => setAxis("size", "")}
+              className="text-slate-400 hover:text-slate-600 text-xs ml-1 cursor-pointer font-bold"
+              title="Usuń kodowanie rozmiaru"
             >
               ×
             </button>
@@ -113,4 +199,3 @@ export function ChartDropZones({
     </div>
   );
 }
-

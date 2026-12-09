@@ -71,10 +71,20 @@ export const useChartStore = create((set, get) => ({
     }),
 
   // Asynchroniczne pobieranie surowych danych wykresu (Task 1.2 - JSON zamiast PNG)
-  fetchChartData: async (fileId, xColOverride, yColOverride) => {
+  fetchChartData: async (
+    fileId,
+    xColOverride,
+    yColOverride,
+    groupColOverride,
+    sizeColOverride
+  ) => {
     const state = get();
     const xCol = xColOverride || state.xAxis;
     const yCol = yColOverride || state.yAxis;
+    const groupCol =
+      groupColOverride !== undefined ? groupColOverride : state.color;
+    const sizeCol =
+      sizeColOverride !== undefined ? sizeColOverride : state.size;
 
     if (!fileId || !xCol || !yCol) {
       set({ error: "Wybierz plik oraz kolumny osi X i Y" });
@@ -88,7 +98,10 @@ export const useChartStore = create((set, get) => ({
         file_id: fileId,
         x_col: xCol,
         y_col: yCol,
-        aggregation: state.chartType === "scatter" ? "raw" : state.aggregation,
+        group_col: groupCol || null,
+        size_col: sizeCol || null,
+        aggregation:
+          state.chartType === "scatter" ? "raw" : state.aggregation,
         sort_order: state.sortOrder,
         limit: state.limit === "all" ? null : parseInt(state.limit, 10),
         chart_type: state.chartType,

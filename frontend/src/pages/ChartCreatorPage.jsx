@@ -4,6 +4,7 @@ import { useChartStore } from "../store/useChartStore";
 import { SAMPLE_DATASET } from "../components/charts/chartConstants";
 import {
   computeAggregatedData,
+  computeDemoSeries,
   buildPlotlyData,
   buildPlotlyLayout,
 } from "../components/charts/chartBuilders";
@@ -41,6 +42,8 @@ export default function ChartCreatorPage() {
     chartType,
     xAxis,
     yAxis,
+    color,
+    size,
     aggregation,
     colorHex,
     theme,
@@ -109,6 +112,8 @@ export default function ChartCreatorPage() {
       ? activeColumns[1]?.name
       : activeColumns[0]?.name) ||
     "sprzedaz_pln";
+  const effColor = color && validColNames.has(color) ? color : "";
+  const effSize = size && validColNames.has(size) ? size : "";
 
   // Fetch full Polars-aggregated / downsampled data from backend whenever config changes
   useEffect(() => {
@@ -121,6 +126,8 @@ export default function ChartCreatorPage() {
     fileId,
     effX,
     effY,
+    effColor,
+    effSize,
     aggregation,
     chartType,
     sortOrder,
@@ -136,6 +143,7 @@ export default function ChartCreatorPage() {
       return {
         labels: rawData?.x || [],
         values: rawData?.y || [],
+        sizes: rawData?.sizes || null,
       };
     }
     return computeAggregatedData(
@@ -144,9 +152,38 @@ export default function ChartCreatorPage() {
       effY,
       aggregation,
       sortOrder,
+      limit,
+      effSize
+    );
+  }, [fileId, rawData, effX, effY, effSize, aggregation, sortOrder, limit]);
+
+  const activeSeries = useMemo(() => {
+    if (fileId) {
+      return rawData?.series || null;
+    }
+    return computeDemoSeries(
+      SAMPLE_DATASET,
+      effX,
+      effY,
+      effColor,
+      effSize,
+      aggregation,
+      chartType,
+      sortOrder,
       limit
     );
-  }, [fileId, rawData, effX, effY, aggregation, sortOrder, limit]);
+  }, [
+    fileId,
+    rawData,
+    effX,
+    effY,
+    effColor,
+    effSize,
+    aggregation,
+    chartType,
+    sortOrder,
+    limit,
+  ]);
 
   const plotlyPlotData = useMemo(() => {
     return buildPlotlyData({
@@ -154,9 +191,13 @@ export default function ChartCreatorPage() {
       chartType,
       effX,
       effY,
+      effColor,
+      effSize,
       aggregation,
       datasetToUse: SAMPLE_DATASET,
       isBackendData: Boolean(fileId),
+      series: activeSeries,
+      sizes: aggregatedData.sizes,
       counts: fileId ? rawData?.counts : null,
       meta: fileId ? rawData?.meta : null,
       colorHex,
@@ -167,9 +208,12 @@ export default function ChartCreatorPage() {
     });
   }, [
     aggregatedData,
+    activeSeries,
     chartType,
     effX,
     effY,
+    effColor,
+    effSize,
     aggregation,
     fileId,
     rawData,
@@ -184,6 +228,8 @@ export default function ChartCreatorPage() {
     return buildPlotlyLayout({
       effX,
       effY,
+      effColor,
+      effSize,
       aggregation,
       chartType,
       title,
@@ -202,6 +248,8 @@ export default function ChartCreatorPage() {
   }, [
     effX,
     effY,
+    effColor,
+    effSize,
     aggregation,
     chartType,
     title,
@@ -277,6 +325,8 @@ export default function ChartCreatorPage() {
         activeColumns={activeColumns}
         effX={effX}
         effY={effY}
+        effColor={effColor}
+        effSize={effSize}
         uploadLoading={uploadLoading}
         onQuickUpload={handleQuickUpload}
       />
@@ -294,6 +344,8 @@ export default function ChartCreatorPage() {
         <ChartDropZones
           effX={effX}
           effY={effY}
+          effColor={effColor}
+          effSize={effSize}
           fileId={fileId}
           isLoading={isLoading}
           isSuggesting={isSuggesting}

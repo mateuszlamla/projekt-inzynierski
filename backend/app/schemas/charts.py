@@ -41,6 +41,8 @@ class ChartDataRequest(BaseModel):
     file_id: str
     x_col: str
     y_col: str
+    group_col: str | None = None
+    size_col: str | None = None
     aggregation: str = "sum"  # sum, mean, count, min, max, median, none, raw
     sort_order: str = "none"  # none, desc, asc, alpha
     limit: int | None = None
