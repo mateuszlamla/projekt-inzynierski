@@ -415,6 +415,7 @@ export function buildPlotlyLayout({
   orientation,
   sortOrder,
   limit,
+  layoutOverrides = null,
 }) {
   const isDark = theme === "dark";
   const isMinimal = theme === "minimal";
@@ -432,7 +433,7 @@ export function buildPlotlyLayout({
     `${aggregation.toUpperCase()} ${effY} wg ${effX}${hasGroup ? ` • seria: ${effColor}` : ""
     }${effSize ? ` • rozmiar: ${effSize}` : ""}`;
 
-  return {
+  const baseLayout = {
     title: {
       text: autoTitle,
       font: { size: 14, color: textColor, weight: "bold" },
@@ -455,7 +456,8 @@ export function buildPlotlyLayout({
     xaxis: {
       title: {
         text: isHorizBar
-          ? yLabel || `${aggregation.toUpperCase()} (${effY})`
+          ? yLabel || `${aggregation.toUpperCase()
+          } (${effY})`
           : xLabel || effX,
         font: { color: textColor },
       },
@@ -477,6 +479,29 @@ export function buildPlotlyLayout({
       tickfont: { color: textColor },
     },
     uirevision: "true",
-    datarevision: `${effX}_${effY}_${effColor}_${effSize}_${aggregation}_${chartType}_${colorHex}_${theme}_${palette}_${title}_${xLabel}_${yLabel}_${showGrid}_${showValues}_${rotation}_${orientation}_${sortOrder}_${limit}`,
+    datarevision: `${effX}_${effY}_${effColor}_${effSize}_${aggregation}_${chartType}_${colorHex}_${theme}_${palette}_${title}_${xLabel}_${yLabel}_${showGrid}_${showValues}_${rotation}_${orientation}_${sortOrder}_${limit}_${JSON.stringify(layoutOverrides || {})} `,
+  };
+
+  if (!layoutOverrides || typeof layoutOverrides !== "object") {
+    return baseLayout;
+  }
+
+  return {
+    ...baseLayout,
+    ...layoutOverrides,
+    title:
+      typeof layoutOverrides.title === "object"
+        ? { ...baseLayout.title, ...layoutOverrides.title }
+        : layoutOverrides.title !== undefined
+          ? { ...baseLayout.title, text: String(layoutOverrides.title) }
+          : baseLayout.title,
+    xaxis:
+      typeof layoutOverrides.xaxis === "object"
+        ? { ...baseLayout.xaxis, ...layoutOverrides.xaxis }
+        : baseLayout.xaxis,
+    yaxis:
+      typeof layoutOverrides.yaxis === "object"
+        ? { ...baseLayout.yaxis, ...layoutOverrides.yaxis }
+        : baseLayout.yaxis,
   };
 }

@@ -23,6 +23,7 @@ const initialConfig = {
   filters: [], // [{ column, operator, value }]
   downsample: null, // null (auto), true, false
   downsampleThreshold: 1000,
+  layoutOverrides: {},
 };
 
 /**

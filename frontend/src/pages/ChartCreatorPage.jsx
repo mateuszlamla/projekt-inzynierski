@@ -60,6 +60,7 @@ export default function ChartCreatorPage() {
     filters,
     downsample,
     downsampleThreshold,
+    layoutOverrides,
     rawData,
     isLoading,
     isSuggesting,
@@ -244,6 +245,7 @@ export default function ChartCreatorPage() {
       orientation,
       sortOrder,
       limit,
+      layoutOverrides,
     });
   }, [
     effX,
@@ -264,6 +266,7 @@ export default function ChartCreatorPage() {
     orientation,
     sortOrder,
     limit,
+    layoutOverrides,
   ]);
 
   const handleQuickUpload = async (e) => {
@@ -360,6 +363,9 @@ export default function ChartCreatorPage() {
           renderEngine={renderEngine}
           effX={effX}
           effY={effY}
+          effColor={effColor}
+          effSize={effSize}
+          activeColumns={activeColumns}
           fileId={fileId}
           plotlyPlotData={plotlyPlotData}
           plotlyLayout={plotlyLayout}
