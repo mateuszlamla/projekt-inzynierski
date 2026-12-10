@@ -8,6 +8,7 @@ import {
   newTextItem,
   sectionStatus,
   syncReportItems,
+  usesAiDescriptions,
 } from "../reportSections";
 
 const STATUS_BADGES = {
@@ -71,6 +72,7 @@ export function ReportSettings({ node, connections, nodes, updateNodeData }) {
   const connected = connectedNodes(node.id, nodes, connections);
   const items = syncReportItems(savedItems, connected);
   const request = buildReportRequest(title, items, nodes);
+  const withAi = usesAiDescriptions(request);
 
   const saveItems = (nextItems) => {
     setSavedItems(nextItems);
@@ -195,6 +197,21 @@ export function ReportSettings({ node, connections, nodes, updateNodeData }) {
                     />
                     {sourceNode.label}
                   </label>
+                  {status !== SECTION_STATUS.UNSUPPORTED && (
+                    <label
+                      className="flex items-center gap-1.5 text-xs text-violet-700 cursor-pointer"
+                      title="Krótki opis wyników wygenerowany przez model językowy"
+                    >
+                      <input
+                        type="checkbox"
+                        checked={Boolean(item.aiDescription)}
+                        disabled={!item.include}
+                        onChange={(e) => updateItem(item.key, { aiDescription: e.target.checked })}
+                        className="accent-violet-600"
+                      />
+                      Opis AI
+                    </label>
+                  )}
                   <span className={`text-[11px] px-2 py-0.5 rounded-full font-medium ${badge.className}`}>
                     {badge.label}
                   </span>
@@ -227,6 +244,12 @@ export function ReportSettings({ node, connections, nodes, updateNodeData }) {
           {loading === "pdf" ? "Generowanie PDF..." : "Pobierz PDF"}
         </button>
       </div>
+      {withAi && (
+        <p className="text-xs text-violet-700 -mt-2">
+          Opisy AI generuje model językowy. Pierwszy raport po uruchomieniu modelu może potrwać
+          około minuty, kolejne kilka sekund na sekcję.
+        </p>
+      )}
       {request.sections.length === 0 && items.length > 0 && (
         <p className="text-xs text-slate-500 -mt-2">
           Raport potrzebuje co najmniej jednej gotowej sekcji albo akapitu z treścią.

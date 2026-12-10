@@ -28,7 +28,7 @@ export function connectedNodes(reportNodeId, nodes, edges) {
 /**
  * Lista pozycji raportu: zapisana kolejność i ustawienia użytkownika, uzupełniona
  * o nowo podłączone węzły (na końcu) i bez węzłów, które zostały odłączone.
- * Pozycja węzła: { key, kind: "node", nodeId, include }
+ * Pozycja węzła: { key, kind: "node", nodeId, include, aiDescription }
  * Akapit tekstu: { key, kind: "text", heading, content }
  */
 export function syncReportItems(savedItems, connected) {
@@ -55,6 +55,11 @@ export function newTextItem(items) {
 export function sectionStatus(node) {
   if (!REPORTABLE_NODE_TYPES[node.type]) return SECTION_STATUS.UNSUPPORTED;
   return node.data?.request ? SECTION_STATUS.READY : SECTION_STATUS.PENDING;
+}
+
+// Czy raport poprosi model językowy o opis choć jednej sekcji (generowanie trwa wtedy dłużej)
+export function usesAiDescriptions(request) {
+  return request.sections.some((s) => s.ai_description);
 }
 
 export function moveItem(items, index, offset) {
@@ -91,7 +96,11 @@ export function buildReportRequest(title, items, nodes) {
 
     const node = nodes.find((n) => n.id === item.nodeId);
     if (!item.include || !node || sectionStatus(node) !== SECTION_STATUS.READY) continue;
-    sections.push({ type: REPORTABLE_NODE_TYPES[node.type], request: node.data.request });
+    sections.push({
+      type: REPORTABLE_NODE_TYPES[node.type],
+      request: node.data.request,
+      ai_description: Boolean(item.aiDescription),
+    });
   }
 
   // Nagłówek raportu opisuje zbiór danych pierwszej sekcji z wynikami
