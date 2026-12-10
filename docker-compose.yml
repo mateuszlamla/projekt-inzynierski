@@ -1,4 +1,12 @@
 services:
+  sandbox-image:
+    build:
+      context: ./backend/sandbox
+      dockerfile: Dockerfile.sandbox
+    image: python-sandbox:latest
+    command: ["true"]
+    restart: "no"
+
   backend:
     build:
       context: ./backend
@@ -8,12 +16,15 @@ services:
       - "8000:8000"
     volumes:
       - ./backend:/app
+      - /var/run/docker.sock:/var/run/docker.sock
     environment:
       - PYTHONUNBUFFERED=1
     # Ustawienia modelu językowego (LLM_*), wzór w .env.example; plik jest opcjonalny
     env_file:
       - path: .env
         required: false
+    depends_on:
+      - sandbox-image
     restart: unless-stopped
 
   frontend:
@@ -26,7 +37,7 @@ services:
       - "5173:5173"
     volumes:
       - ./frontend:/app
-      - /app/node_modules
+      - frontend_node_modules:/app/node_modules
     environment:
       - CHOKIDAR_USEPOLLING=true
     depends_on:
@@ -66,3 +77,4 @@ services:
 
 volumes:
   ollama-models:
+  frontend_node_modules:

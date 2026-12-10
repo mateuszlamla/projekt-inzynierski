@@ -166,3 +166,84 @@ def test_chart_suggest_unknown_column_returns_422(client, upload):
     )
     assert res.status_code == 422
     assert "nieznana_kolumna" in res.json()["detail"]
+
+
+GROUPED_CSV = (
+    "region,kategoria,sprzedaz,ilosc\n"
+    "Północ,Elektronika,100,5\n"
+    "Północ,Moda,80,10\n"
+    "Południe,Elektronika,250,12\n"
+    "Południe,Moda,120,15\n"
+    "Północ,Elektronika,50,3\n"
+).encode()
+
+
+def test_chart_data_grouped_multi_series(client, upload):
+    upload(GROUPED_CSV, "grouped.csv")
+    res = client.post(
+        "/api/chart/data",
+        json={
+            "file_id": "grouped.csv",
+            "x_col": "region",
+            "y_col": "sprzedaz",
+            "group_col": "kategoria",
+            "aggregation": "sum",
+        },
+    )
+    assert res.status_code == 200
+    body = res.json()
+    assert body["meta"]["group_col"] == "kategoria"
+    assert body["meta"]["series_count"] == 2
+    assert len(body["series"]) == 2
+
+    by_name = {s["name"]: dict(zip(s["x"], s["y"], strict=True)) for s in body["series"]}
+    assert by_name["Elektronika"]["Północ"] == 150.0
+    assert by_name["Elektronika"]["Południe"] == 250.0
+    assert by_name["Moda"]["Północ"] == 80.0
+
+
+def test_chart_data_scatter_with_group_and_size(client, upload):
+    upload(GROUPED_CSV, "grouped.csv")
+    res = client.post(
+        "/api/chart/data",
+        json={
+            "file_id": "grouped.csv",
+            "x_col": "sprzedaz",
+            "y_col": "ilosc",
+            "group_col": "kategoria",
+            "size_col": "ilosc",
+            "aggregation": "raw",
+            "chart_type": "scatter",
+        },
+    )
+    assert res.status_code == 200
+    body = res.json()
+    assert body["sizes"] is not None
+    assert len(body["sizes"]) == 5
+    assert len(body["series"]) == 2
+    assert body["series"][0]["sizes"] is not None
+
+
+def test_chart_data_unknown_group_or_size_column_returns_422(client, upload):
+    upload(GROUPED_CSV, "grouped.csv")
+    res_group = client.post(
+        "/api/chart/data",
+        json={
+            "file_id": "grouped.csv",
+            "x_col": "region",
+            "y_col": "sprzedaz",
+            "group_col": "brak_grupy",
+        },
+    )
+    assert res_group.status_code == 422
+
+    res_size = client.post(
+        "/api/chart/data",
+        json={
+            "file_id": "grouped.csv",
+            "x_col": "region",
+            "y_col": "sprzedaz",
+            "size_col": "brak_rozmiaru",
+        },
+    )
+    assert res_size.status_code == 422

@@ -1,7 +1,23 @@
 import { MULTI_PALETTES } from "./chartConstants";
 
 /**
- * Grupowanie, agregacja, sortowanie i limitowanie wierszy na potrzeby wykresu.
+ * Skaluje surowe wartości liczbowe kolumny rozmiaru do czytelnego przedziału pikseli [minPx, maxPx].
+ */
+export function normalizeMarkerSizes(sizes, minPx = 7, maxPx = 32) {
+  if (!sizes || sizes.length === 0) return null;
+  const nums = sizes.map((v) => (Number.isFinite(Number(v)) ? Number(v) : 0));
+  const minVal = Math.min(...nums);
+  const maxVal = Math.max(...nums);
+  if (maxVal === minVal) {
+    return nums.map(() => Math.round((minPx + maxPx) / 2));
+  }
+  return nums.map((v) =>
+    Math.round(minPx + ((v - minVal) / (maxVal - minVal)) * (maxPx - minPx))
+  );
+}
+
+/**
+ * Grupowanie, agregacja, sortowanie i limitowanie wierszy dla trybu demo (bez backendu).
  */
 export function computeAggregatedData(
   datasetToUse,
@@ -9,13 +25,15 @@ export function computeAggregatedData(
   effY,
   aggregation,
   sortOrder,
-  limit
+  limit,
+  effSize = ""
 ) {
   if (!datasetToUse || datasetToUse.length === 0) {
-    return { labels: [], values: [] };
+    return { labels: [], values: [], sizes: null };
   }
 
   const groups = {};
+  const sizeGroups = {};
 
   datasetToUse.forEach((row) => {
     const rawX = row[effX];
@@ -23,23 +41,26 @@ export function computeAggregatedData(
       rawX !== undefined && rawX !== null && rawX !== ""
         ? String(rawX)
         : "(brak)";
-    const rawY = row[effY];
-    const numY = Number(rawY);
+    const numY = Number(row[effY]);
     const val = isNaN(numY) ? 1 : numY;
 
     if (!groups[key]) {
       groups[key] = [];
+      sizeGroups[key] = [];
     }
     groups[key].push(val);
+    if (effSize) {
+      const numS = Number(row[effSize]);
+      sizeGroups[key].push(isNaN(numS) ? 0 : numS);
+    }
   });
 
-  const labels = Object.keys(groups);
-  const values = labels.map((key) => {
-    const items = groups[key];
+  const reduceItems = (items) => {
+    if (!items || items.length === 0) return 0;
     if (aggregation === "count") return items.length;
     if (aggregation === "mean") {
       const sum = items.reduce((acc, v) => acc + v, 0);
-      return Math.round((sum / (items.length || 1)) * 100) / 100;
+      return Math.round((sum / items.length) * 100) / 100;
     }
     if (aggregation === "min") return Math.min(...items);
     if (aggregation === "max") return Math.max(...items);
@@ -50,11 +71,15 @@ export function computeAggregatedData(
         ? sorted[mid]
         : Math.round(((sorted[mid - 1] + sorted[mid]) / 2) * 100) / 100;
     }
-    // default: sum
     return items.reduce((acc, v) => acc + v, 0);
-  });
+  };
 
-  let entries = labels.map((l, i) => ({ label: l, value: values[i] }));
+  const labels = Object.keys(groups);
+  let entries = labels.map((l) => ({
+    label: l,
+    value: reduceItems(groups[l]),
+    size: effSize ? reduceItems(sizeGroups[l]) : null,
+  }));
 
   if (sortOrder === "desc") {
     entries.sort((a, b) => (Number(b.value) || 0) - (Number(a.value) || 0));
@@ -74,7 +99,61 @@ export function computeAggregatedData(
   return {
     labels: entries.map((e) => e.label),
     values: entries.map((e) => e.value),
+    sizes: effSize ? entries.map((e) => e.size) : null,
   };
+}
+
+/**
+ * Buduje wieloseryjne dane w trybie demo (gdy wybrano Kolor / Grupę bez pliku CSV).
+ */
+export function computeDemoSeries(
+  datasetToUse,
+  effX,
+  effY,
+  effColor,
+  effSize,
+  aggregation,
+  chartType,
+  sortOrder,
+  limit
+) {
+  if (!effColor || effColor === effX || !datasetToUse?.length) return null;
+
+  const byGroup = {};
+  datasetToUse.forEach((row) => {
+    const g =
+      row[effColor] !== undefined && row[effColor] !== null
+        ? String(row[effColor])
+        : "(brak)";
+    if (!byGroup[g]) byGroup[g] = [];
+    byGroup[g].push(row);
+  });
+
+  return Object.entries(byGroup).map(([name, rows]) => {
+    if (chartType === "scatter") {
+      return {
+        name,
+        x: rows.map((r) => Number(r[effX]) || 0),
+        y: rows.map((r) => Number(r[effY]) || 0),
+        sizes: effSize ? rows.map((r) => Number(r[effSize]) || 0) : null,
+      };
+    }
+    const agg = computeAggregatedData(
+      rows,
+      effX,
+      effY,
+      aggregation,
+      sortOrder,
+      limit,
+      effSize
+    );
+    return {
+      name,
+      x: agg.labels,
+      y: agg.values,
+      sizes: agg.sizes,
+    };
+  });
 }
 
 /**
@@ -85,8 +164,14 @@ export function buildPlotlyData({
   chartType,
   effX,
   effY,
+  effSize = "",
   aggregation,
   datasetToUse,
+  isBackendData = false,
+  series = null,
+  sizes = null,
+  counts = null,
+  meta = null,
   colorHex,
   palette,
   theme,
@@ -94,9 +179,33 @@ export function buildPlotlyData({
   orientation,
 }) {
   const { labels, values } = aggregatedData;
+  const paletteColors = MULTI_PALETTES[palette] || MULTI_PALETTES.custom;
+  const hasMultiSeries = Array.isArray(series) && series.length > 0;
 
   if (chartType === "bar") {
     const isHoriz = orientation === "horizontal";
+
+    if (hasMultiSeries) {
+      return series.map((s, idx) => {
+        const col = paletteColors[idx % paletteColors.length];
+        return {
+          type: "bar",
+          name: s.name,
+          orientation: isHoriz ? "h" : "v",
+          x: isHoriz ? s.y : s.x,
+          y: isHoriz ? s.x : s.y,
+          marker: { color: col },
+          text: showValues
+            ? s.y.map((v) => (typeof v === "number" ? v.toLocaleString() : v))
+            : undefined,
+          textposition: showValues ? "auto" : undefined,
+          hovertemplate: isHoriz
+            ? `<b>%{y}</b> (${s.name})<br>${aggregation.toUpperCase()} ${effY}: %{x:,.2f}<extra></extra>`
+            : `<b>%{x}</b> (${s.name})<br>${aggregation.toUpperCase()} ${effY}: %{y:,.2f}<extra></extra>`,
+        };
+      });
+    }
+
     return [
       {
         type: "bar",
@@ -108,9 +217,7 @@ export function buildPlotlyData({
           line: { color: colorHex ? `${colorHex}dd` : "#7e22ce", width: 1.5 },
         },
         text: showValues
-          ? values.map((v) =>
-              typeof v === "number" ? v.toLocaleString() : v
-            )
+          ? values.map((v) => (typeof v === "number" ? v.toLocaleString() : v))
           : undefined,
         textposition: showValues ? "auto" : undefined,
         hovertemplate: isHoriz
@@ -119,6 +226,28 @@ export function buildPlotlyData({
       },
     ];
   } else if (chartType === "line") {
+    if (hasMultiSeries) {
+      return series.map((s, idx) => {
+        const col = paletteColors[idx % paletteColors.length];
+        const scaledSizes = normalizeMarkerSizes(s.sizes, 6, 22);
+        return {
+          type: "scatter",
+          mode: "lines+markers",
+          name: s.name,
+          x: s.x,
+          y: s.y,
+          line: { color: col, width: 2.5, shape: "spline" },
+          marker: { color: col, size: scaledSizes || 7 },
+          customdata: s.sizes || undefined,
+          hovertemplate:
+            effSize && s.sizes
+              ? `<b>%{x}</b> (${s.name})<br>${effY}: %{y:,.2f}<br>${effSize}: %{customdata:,.2f}<extra></extra>`
+              : `<b>%{x}</b> (${s.name})<br>${effY}: %{y:,.2f}<extra></extra>`,
+        };
+      });
+    }
+
+    const scaledLineSizes = normalizeMarkerSizes(sizes, 6, 22);
     return [
       {
         type: "scatter",
@@ -126,36 +255,99 @@ export function buildPlotlyData({
         x: labels,
         y: values,
         line: { color: colorHex || "#3b82f6", width: 3, shape: "spline" },
-        marker: { color: colorHex || "#1d4ed8", size: 8 },
+        marker: {
+          color: colorHex || "#1d4ed8",
+          size: scaledLineSizes || 8,
+        },
+        customdata: sizes || undefined,
         text: showValues
-          ? values.map((v) =>
-              typeof v === "number" ? v.toLocaleString() : v
-            )
+          ? values.map((v) => (typeof v === "number" ? v.toLocaleString() : v))
           : undefined,
         textposition: showValues ? "top center" : undefined,
-        hovertemplate: `<b>%{x}</b><br>${effY}: %{y:,.2f}<extra></extra>`,
+        hovertemplate:
+          effSize && sizes
+            ? `<b>%{x}</b><br>${effY}: %{y:,.2f}<br>${effSize}: %{customdata:,.2f}<extra></extra>`
+            : `<b>%{x}</b><br>${effY}: %{y:,.2f}<extra></extra>`,
       },
     ];
   } else if (chartType === "scatter") {
-    const rawX = datasetToUse.map((r) => Number(r[effX]) || 0);
-    const rawY = datasetToUse.map((r) => Number(r[effY]) || 0);
+    if (hasMultiSeries) {
+      return series.map((s, idx) => {
+        const col = paletteColors[idx % paletteColors.length];
+        const scaledSizes = normalizeMarkerSizes(s.sizes, 7, 30);
+        return {
+          type: "scattergl",
+          mode: "markers",
+          name: s.name,
+          x: s.x,
+          y: s.y,
+          marker: {
+            color: col,
+            size: scaledSizes || 9,
+            opacity: 0.82,
+            line: { color: "#ffffff", width: 0.8 },
+          },
+          customdata: s.sizes || undefined,
+          hovertemplate:
+            effSize && s.sizes
+              ? `<b>${s.name}</b><br>${effX}: %{x}<br>${effY}: %{y}<br>${effSize}: %{customdata:,.2f}<extra></extra>`
+              : `<b>${s.name}</b><br>${effX}: %{x}<br>${effY}: %{y}<extra></extra>`,
+        };
+      });
+    }
+
+    const rawX = isBackendData
+      ? labels
+      : datasetToUse.map((r) => Number(r[effX]) || 0);
+    const rawY = isBackendData
+      ? values
+      : datasetToUse.map((r) => Number(r[effY]) || 0);
+    const rawSizes = isBackendData
+      ? sizes
+      : effSize
+        ? datasetToUse.map((r) => Number(r[effSize]) || 0)
+        : null;
+
+    const isBinned = Boolean(meta?.binning?.binned && counts?.length);
+    const scaledScatterSizes = !isBinned
+      ? normalizeMarkerSizes(rawSizes, 7, 32)
+      : null;
+
     return [
       {
-        type: "scatter",
+        type: "scattergl",
         mode: "markers",
         x: rawX,
         y: rawY,
-        marker: {
-          color: colorHex || "#10b981",
-          size: 10,
-          opacity: 0.85,
-          line: { color: colorHex ? `${colorHex}dd` : "#047857", width: 1.5 },
-        },
-        text: showValues
-          ? rawY.map((v) => (typeof v === "number" ? v.toLocaleString() : v))
-          : undefined,
+        marker: isBinned
+          ? {
+            color: counts,
+            colorscale: palette === "coolwarm" ? "RdBu" : "Viridis",
+            showscale: true,
+            size: 8,
+            opacity: 0.9,
+            colorbar: { title: "Gęstość", thickness: 12 },
+          }
+          : {
+            color: colorHex || "#10b981",
+            size: scaledScatterSizes || 9,
+            opacity: 0.82,
+            line: {
+              color: colorHex ? `${colorHex}dd` : "#047857",
+              width: 1,
+            },
+          },
+        customdata: isBinned ? counts : rawSizes || undefined,
+        text:
+          showValues && !isBinned
+            ? rawY.map((v) => (typeof v === "number" ? v.toLocaleString() : v))
+            : undefined,
         textposition: showValues ? "top center" : undefined,
-        hovertemplate: `${effX}: %{x}<br>${effY}: %{y}<extra></extra>`,
+        hovertemplate: isBinned
+          ? `${effX}: %{x:.2f}<br>${effY}: %{y:.2f}<br><b>Punkty w koszyku: %{customdata}</b><extra></extra>`
+          : effSize && rawSizes
+            ? `${effX}: %{x}<br>${effY}: %{y}<br><b>${effSize}: %{customdata:,.2f}</b><extra></extra>`
+            : `${effX}: %{x}<br>${effY}: %{y}<extra></extra>`,
       },
     ];
   } else if (chartType === "pie") {
@@ -165,7 +357,7 @@ export function buildPlotlyData({
         labels: labels.slice(0, 10),
         values: values.slice(0, 10),
         marker: {
-          colors: MULTI_PALETTES[palette] || MULTI_PALETTES.custom,
+          colors: paletteColors,
         },
         textinfo: "label+percent",
         hoverinfo: "label+value+percent",
@@ -183,18 +375,18 @@ export function buildPlotlyData({
           chunks.length > 0
             ? chunks
             : [
-                [1, 2, 3],
-                [4, 5, 6],
-              ],
+              [1, 2, 3],
+              [4, 5, 6],
+            ],
         colorscale:
           palette === "coolwarm"
             ? "RdBu"
             : palette === "vibrant"
               ? "Plasma"
               : [
-                  [0, theme === "dark" ? "#1e293b" : "#f8fafc"],
-                  [1, colorHex || "#a855f7"],
-                ],
+                [0, theme === "dark" ? "#1e293b" : "#f8fafc"],
+                [1, colorHex || "#a855f7"],
+              ],
       },
     ];
   }
@@ -207,6 +399,8 @@ export function buildPlotlyData({
 export function buildPlotlyLayout({
   effX,
   effY,
+  effColor = "",
+  effSize = "",
   aggregation,
   chartType,
   title,
@@ -221,6 +415,7 @@ export function buildPlotlyLayout({
   orientation,
   sortOrder,
   limit,
+  layoutOverrides = null,
 }) {
   const isDark = theme === "dark";
   const isMinimal = theme === "minimal";
@@ -231,19 +426,38 @@ export function buildPlotlyLayout({
   const gridColor = isDark ? "#334155" : "#e2e8f0";
 
   const isHorizBar = chartType === "bar" && orientation === "horizontal";
+  const hasGroup = Boolean(effColor && effColor !== effX);
 
-  return {
+  const autoTitle =
+    title ||
+    `${aggregation.toUpperCase()} ${effY} wg ${effX}${hasGroup ? ` • seria: ${effColor}` : ""
+    }${effSize ? ` • rozmiar: ${effSize}` : ""}`;
+
+  const baseLayout = {
     title: {
-      text: title || `${aggregation.toUpperCase()} ${effY} wg ${effX}`,
+      text: autoTitle,
       font: { size: 14, color: textColor, weight: "bold" },
     },
+    barmode: chartType === "bar" && hasGroup ? "group" : undefined,
+    showlegend: hasGroup || chartType === "pie",
+    legend: hasGroup
+      ? {
+        orientation: "h",
+        yanchor: "bottom",
+        y: 1.02,
+        xanchor: "right",
+        x: 1,
+        font: { size: 11, color: textColor },
+      }
+      : undefined,
     paper_bgcolor: paperBg,
     plot_bgcolor: plotBg,
     font: { color: textColor },
     xaxis: {
       title: {
         text: isHorizBar
-          ? yLabel || `${aggregation.toUpperCase()} (${effY})`
+          ? yLabel || `${aggregation.toUpperCase()
+          } (${effY})`
           : xLabel || effX,
         font: { color: textColor },
       },
@@ -265,7 +479,29 @@ export function buildPlotlyLayout({
       tickfont: { color: textColor },
     },
     uirevision: "true",
-    datarevision: `${effX}_${effY}_${aggregation}_${chartType}_${colorHex}_${theme}_${palette}_${title}_${xLabel}_${yLabel}_${showGrid}_${showValues}_${rotation}_${orientation}_${sortOrder}_${limit}`,
+    datarevision: `${effX}_${effY}_${effColor}_${effSize}_${aggregation}_${chartType}_${colorHex}_${theme}_${palette}_${title}_${xLabel}_${yLabel}_${showGrid}_${showValues}_${rotation}_${orientation}_${sortOrder}_${limit}_${JSON.stringify(layoutOverrides || {})} `,
+  };
+
+  if (!layoutOverrides || typeof layoutOverrides !== "object") {
+    return baseLayout;
+  }
+
+  return {
+    ...baseLayout,
+    ...layoutOverrides,
+    title:
+      typeof layoutOverrides.title === "object"
+        ? { ...baseLayout.title, ...layoutOverrides.title }
+        : layoutOverrides.title !== undefined
+          ? { ...baseLayout.title, text: String(layoutOverrides.title) }
+          : baseLayout.title,
+    xaxis:
+      typeof layoutOverrides.xaxis === "object"
+        ? { ...baseLayout.xaxis, ...layoutOverrides.xaxis }
+        : baseLayout.xaxis,
+    yaxis:
+      typeof layoutOverrides.yaxis === "object"
+        ? { ...baseLayout.yaxis, ...layoutOverrides.yaxis }
+        : baseLayout.yaxis,
   };
 }
-

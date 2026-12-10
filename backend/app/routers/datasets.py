@@ -34,3 +34,8 @@ def view_data(
 @router.get("/data/profile")
 def profile_data(file_id: str, registry: DatasetRegistry = Depends(get_registry)):
     return registry.get(file_id).get_profile()
+
+
+@router.get("/datasets")
+def list_datasets(registry: DatasetRegistry = Depends(get_registry)):
+    return {"datasets": registry.list_datasets()}
