@@ -10,6 +10,7 @@ import {
   newTextItem,
   sectionStatus,
   syncReportItems,
+  usesAiDescriptions,
 } from "../src/components/pipeline/reportSections.js";
 
 const statsRequest = { file_id: "dane.csv", columns: null };
@@ -73,7 +74,7 @@ test("żądanie raportu zachowuje kolejność i pomija niegotowe pozycje", () =>
     file_id: "dane.csv",
     sections: [
       { type: "text", heading: "Wstęp", content: "Opis danych." },
-      { type: "bar_chart", request: barRequest },
+      { type: "bar_chart", request: barRequest, ai_description: false },
     ],
   });
 });
@@ -105,4 +106,17 @@ test("bez własnego tytułu raport dostaje nazwę zbioru danych", () => {
 
   assert.equal(request.title, "Raport: dane.csv");
   assert.equal(defaultReportTitle(null), "Raport");
+});
+
+test("opis AI włączony przy sekcji trafia do żądania", () => {
+  const items = [{ ...nodeItem("bar"), aiDescription: true }, nodeItem("stats")];
+
+  const request = buildReportRequest("", items, nodes);
+
+  assert.deepEqual(
+    request.sections.map((s) => s.ai_description),
+    [true, false],
+  );
+  assert.equal(usesAiDescriptions(request), true);
+  assert.equal(usesAiDescriptions(buildReportRequest("", [nodeItem("stats")], nodes)), false);
 });
