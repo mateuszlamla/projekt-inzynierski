@@ -19,10 +19,27 @@ class TextSection(BaseModel):
 # więc frontend przekazuje żądanie zapisane w węźle potoku bez przekształceń
 
 
+AiDescriptionText = Annotated[
+    str, StringConstraints(strip_whitespace=True, min_length=1, max_length=5_000)
+]
+
+
+class AiDescription(BaseModel):
+    """
+    Opis wyników sekcji: wygenerowany przez POST /api/reports/ai-description, sprawdzony
+    i ewentualnie poprawiony przez użytkownika. Raport tylko go wyświetla, nie woła modelu.
+    """
+
+    text: AiDescriptionText
+    # Model, który wygenerował opis; pokazywany w raporcie obok tekstu
+    model: str | None = Field(default=None, max_length=200)
+    # Użytkownik zmienił tekst po wygenerowaniu
+    edited: bool = False
+
+
 class ResultSection(BaseModel):
     heading: SectionHeading | None = None
-    # Krótki opis wyników wygenerowany przez model językowy (konfiguracja LLM_*)
-    ai_description: bool = False
+    ai_description: AiDescription | None = None
 
 
 class BarChartSection(ResultSection):
@@ -49,6 +66,22 @@ ReportSection = Annotated[
     TextSection | BarChartSection | LineChartSection | DescriptiveSection | RegressionSection,
     Field(discriminator="type"),
 ]
+
+
+ResultReportSection = Annotated[
+    BarChartSection | LineChartSection | DescriptiveSection | RegressionSection,
+    Field(discriminator="type"),
+]
+
+
+class AiDescriptionRequest(BaseModel):
+    # Sekcja z wynikami w tej samej postaci co w ReportRequest
+    section: ResultReportSection
+
+
+class AiDescriptionResponse(BaseModel):
+    text: str
+    model: str
 
 
 class ReportRequest(BaseModel):
