@@ -1,8 +1,9 @@
 import pytest
 from fastapi.testclient import TestClient
 
-from app.dependencies import get_registry
+from app.dependencies import get_dashboard_store, get_registry
 from app.main import app
+from app.services.dashboards.store import DashboardStore
 from app.services.datasets.registry import DatasetRegistry
 
 SALES_CSV = (
@@ -21,8 +22,14 @@ def registry(tmp_path) -> DatasetRegistry:
 
 
 @pytest.fixture
-def client(registry):
+def dashboard_store(tmp_path) -> DashboardStore:
+    return DashboardStore(str(tmp_path / "test_app.db"))
+
+
+@pytest.fixture
+def client(registry, dashboard_store):
     app.dependency_overrides[get_registry] = lambda: registry
+    app.dependency_overrides[get_dashboard_store] = lambda: dashboard_store
     with TestClient(app) as test_client:
         yield test_client
     app.dependency_overrides.clear()

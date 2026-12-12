@@ -20,6 +20,10 @@ class DatasetNotFoundError(AppError, LookupError):
     status_code = 404
 
 
+class ResourceNotFoundError(AppError, LookupError):
+    status_code = 404
+
+
 class InvalidRequestError(AppError, ValueError):
     """Nieprawidłowe dane wejściowe: nieznana kolumna, zły format pliku, za mało danych."""
 

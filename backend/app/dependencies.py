@@ -5,6 +5,7 @@ from openai import OpenAI
 from app.config import get_settings
 from app.services.ai.base import ResultDescriber
 from app.services.ai.llm_describer import LlmDescriber
+from app.services.dashboards.store import DashboardStore
 from app.services.datasets.registry import DatasetRegistry
 
 
@@ -32,3 +33,12 @@ def get_describer() -> ResultDescriber:
         timeout_s=settings.llm_timeout_s,
         temperature=settings.llm_temperature,
     )
+
+
+@lru_cache(maxsize=1)
+def get_dashboard_store() -> DashboardStore:
+    """
+    Wspólny magazyn SQLite dla zapisanych wykresów i układów dashboardów.
+    W testach podmieniany przez app.dependency_overrides.
+    """
+    return DashboardStore(get_settings().sqlite_db_path)
