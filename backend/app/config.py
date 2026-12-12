@@ -13,6 +13,8 @@ class Settings(BaseSettings):
 
     # Katalog na pliki Parquet z wgranymi zbiorami danych
     storage_dir: str = "storage/datasets"
+    # Plik bazy SQLite dla zapisanych wykresów i układów dashboardów
+    sqlite_db_path: str = "storage/app.db"
     # Lista JSON, np. CORS_ORIGINS='["http://localhost:5173"]'
     cors_origins: list[str] = ["*"]
     # Liczba wierszy podglądu zwracana po zmianie kroków potoku
