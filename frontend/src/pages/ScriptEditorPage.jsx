@@ -3,6 +3,7 @@ import Editor from "@monaco-editor/react";
 import { useDatasetStore } from "../store/useDatasetStore";
 import { sandboxApi } from "../api/sandbox";
 import { SandboxTerminal } from "../components/sandbox/SandboxTerminal";
+import { useLocation } from "react-router-dom";
 
 function buildTemplate(fileId, fileName, columns = []) {
   if (!fileId) {
@@ -77,10 +78,17 @@ print("Wykres wygenerowany pomyślnie!")
 }
 
 export default function ScriptEditorPage() {
+  const location = useLocation();
+  const handoffCode = location.state?.initialCode || null;
+  const handoffAutoRun = Boolean(location.state?.autoRun);
+  const handoffTitle = location.state?.sourceChartTitle || null;
+
   const { fileId, fileName, columns, rowsCount, uploadFile } =
     useDatasetStore();
 
   const editorRef = useRef(null);
+  const autoRanRef = useRef(false);
+  const isMountedRef = useRef(true);
   const [monacoInstance, setMonacoInstance] = useState(null);
   const [isRunning, setIsRunning] = useState(false);
   const [uploadLoading, setUploadLoading] = useState(false);
@@ -91,8 +99,8 @@ export default function ScriptEditorPage() {
   const [consoleHeight, setConsoleHeight] = useState(256);
   const [isResizing, setIsResizing] = useState(false);
 
-  const [code, setCode] = useState(() =>
-    buildTemplate(fileId, fileName, columns),
+  const [code, setCode] = useState(
+    () => handoffCode || buildTemplate(fileId, fileName, columns)
   );
 
   // Po zmianie aktywnego zbioru danych edytor aktualizuje szablon startowy
@@ -102,6 +110,49 @@ export default function ScriptEditorPage() {
     setTemplateKey(datasetKey);
     setCode(buildTemplate(fileId, fileName, columns));
   }
+
+  useEffect(() => {
+    isMountedRef.current = true;
+    return () => {
+      isMountedRef.current = false;
+    };
+  }, []);
+
+  // Automatyczne uruchomienie skryptu przekazanego z Kreatora Wykresów (odporne na StrictMode)
+  useEffect(() => {
+    if (!handoffCode || !handoffAutoRun || autoRanRef.current) return;
+    autoRanRef.current = true;
+    window.history.replaceState({}, "");
+
+    setIsRunning(true);
+    sandboxApi
+      .runScript(handoffCode, fileId)
+      .then((res) => {
+        if (!isMountedRef.current) return;
+        setExecutionResult(res);
+        if (res.stderr && (res.exit_code !== 0 || res.timed_out)) {
+          setActiveDockTab("terminal");
+        } else if (res.chart_data || (res.table_data && !res.stdout?.trim())) {
+          setActiveDockTab("preview");
+        }
+      })
+      .catch((err) => {
+        if (!isMountedRef.current) return;
+        setExecutionResult({
+          stdout: "",
+          stderr: err?.message || "Błąd komunikacji z serwerem Sandboxa.",
+          exit_code: 1,
+          timed_out: false,
+          execution_time_ms: 0,
+          chart_data: null,
+          table_data: null,
+        });
+        setActiveDockTab("terminal");
+      })
+      .finally(() => {
+        if (isMountedRef.current) setIsRunning(false);
+      });
+  }, [handoffCode, handoffAutoRun, fileId]);
 
   // Rejestracja podpowiedzi kolumn (Autocomplete) w Monaco Editorze
   useEffect(() => {
@@ -238,6 +289,11 @@ export default function ScriptEditorPage() {
             <span className="text-[10px] bg-slate-800 text-slate-400 px-2 py-0.5 rounded-full font-mono">
               Limit: 512MB RAM • Timeout: 8s
             </span>
+            {handoffTitle && (
+              <span className="text-[10px] bg-purple-500/20 text-purple-300 border border-purple-500/30 px-2 py-0.5 rounded-full font-semibold">
+                Z Kreatora: {handoffTitle}
+              </span>
+            )}
           </div>
         </div>
 
@@ -314,15 +370,13 @@ export default function ScriptEditorPage() {
       {/* GŁÓWNY OBSZAR: MONACO EDITOR (GÓRA) + UCHWYT + KONSOLA (DÓŁ) */}
       <div
         ref={splitContainerRef}
-        className={`flex-1 flex flex-col min-h-0 overflow-hidden ${
-          isResizing ? "select-none cursor-row-resize" : ""
-        }`}
+        className={`flex-1 flex flex-col min-h-0 overflow-hidden ${isResizing ? "select-none cursor-row-resize" : ""
+          }`}
       >
         {/* Sekcja Edytora Monaco */}
         <div
-          className={`flex-1 flex flex-col min-h-0 overflow-hidden bg-[#1e1e1e] ${
-            isResizing ? "pointer-events-none" : ""
-          }`}
+          className={`flex-1 flex flex-col min-h-0 overflow-hidden bg-[#1e1e1e] ${isResizing ? "pointer-events-none" : ""
+            }`}
         >
           <div className="bg-slate-950/80 px-4 py-1.5 text-xs font-mono text-slate-400 border-b border-slate-800 flex justify-between items-center shrink-0">
             <span>script_worker.py</span>
@@ -358,9 +412,8 @@ export default function ScriptEditorPage() {
           onMouseDown={handleResizeStart}
           onDoubleClick={() => setConsoleHeight(256)}
           title="Przeciągnij, aby zmienić wysokość konsoli (dwuklik resetuje)"
-          className={`h-1.5 shrink-0 cursor-row-resize flex items-center justify-center transition-colors border-t border-slate-800 ${
-            isResizing ? "bg-purple-500" : "bg-slate-900 hover:bg-purple-500/60"
-          }`}
+          className={`h-1.5 shrink-0 cursor-row-resize flex items-center justify-center transition-colors border-t border-slate-800 ${isResizing ? "bg-purple-500" : "bg-slate-900 hover:bg-purple-500/60"
+            }`}
         >
           <div className="w-10 h-0.5 rounded-full bg-slate-600" />
         </div>

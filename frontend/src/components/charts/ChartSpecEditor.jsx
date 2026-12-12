@@ -1,7 +1,14 @@
 import { useState, useMemo, useEffect } from "react";
+import { useNavigate } from "react-router-dom";
 import Editor from "@monaco-editor/react";
 import { useChartStore } from "../../store/useChartStore";
-import { serializeChartSpec, parseChartSpecJson } from "./chartSpec";
+import { useDatasetStore } from "../../store/useDatasetStore";
+import {
+    buildChartSpecObject,
+    serializeChartSpec,
+    parseChartSpecJson,
+} from "./chartSpec";
+import { generatePolarsPlotlyCode } from "./chartCodeGen";
 
 export function ChartSpecEditor({
     effX,
@@ -10,6 +17,9 @@ export function ChartSpecEditor({
     effSize,
     activeColumns = [],
 }) {
+    const navigate = useNavigate();
+    const { fileId, fileName } = useDatasetStore();
+
     const chartType = useChartStore((s) => s.chartType);
     const xAxis = useChartStore((s) => s.xAxis);
     const yAxis = useChartStore((s) => s.yAxis);
@@ -32,9 +42,11 @@ export function ChartSpecEditor({
     const layoutOverrides = useChartStore((s) => s.layoutOverrides);
     const updateConfig = useChartStore((s) => s.updateConfig);
 
-    const canonicalJson = useMemo(
+    const [codeMode, setCodeMode] = useState("json"); // "json" | "python"
+
+    const specObject = useMemo(
         () =>
-            serializeChartSpec(
+            buildChartSpecObject(
                 {
                     chartType,
                     xAxis,
@@ -87,6 +99,16 @@ export function ChartSpecEditor({
         ]
     );
 
+    const canonicalJson = useMemo(
+        () => serializeChartSpec(specObject, { effX, effY, effColor, effSize }),
+        [specObject, effX, effY, effColor, effSize]
+    );
+
+    const pythonScript = useMemo(
+        () => generatePolarsPlotlyCode(specObject, { fileId, fileName }),
+        [specObject, fileId, fileName]
+    );
+
     const [editorText, setEditorText] = useState(canonicalJson);
     const [prevCanonical, setPrevCanonical] = useState(canonicalJson);
     const [specError, setSpecError] = useState(null);
@@ -94,7 +116,6 @@ export function ChartSpecEditor({
     const [monacoInstance, setMonacoInstance] = useState(null);
     const [isEditingInMonaco, setIsEditingInMonaco] = useState(false);
 
-    // Sync GUI -> Monaco immediately whenever GUI state changes outside of active typing in Monaco
     if (canonicalJson !== prevCanonical) {
         setPrevCanonical(canonicalJson);
         if (!isEditingInMonaco) {
@@ -103,7 +124,6 @@ export function ChartSpecEditor({
         }
     }
 
-    // Register column name completions inside JSON strings
     useEffect(() => {
         if (!monacoInstance || !activeColumns.length) return;
         const disposable = monacoInstance.languages.registerCompletionItemProvider(
@@ -143,6 +163,7 @@ export function ChartSpecEditor({
     };
 
     const handleEditorChange = (nextValue) => {
+        if (codeMode !== "json") return;
         const raw = nextValue ?? "";
         setEditorText(raw);
         setIsEditingInMonaco(true);
@@ -165,40 +186,86 @@ export function ChartSpecEditor({
 
     const handleCopy = async () => {
         try {
-            await navigator.clipboard.writeText(editorText);
+            const targetText = codeMode === "json" ? editorText : pythonScript;
+            await navigator.clipboard.writeText(targetText);
             setCopied(true);
             setTimeout(() => setCopied(false), 1500);
         } catch {
-            // Ignore clipboard permission errors
+            // Ignore clipboard errors
         }
     };
 
+    const handleOpenInSandbox = () => {
+        navigate("/script-editor", {
+            state: {
+                initialCode: pythonScript,
+                sourceChartTitle: specObject.title || `${effY} wg ${effX}`,
+                autoRun: true,
+            },
+        });
+    };
+
+    const isJsonMode = codeMode === "json";
+
     return (
         <div className="w-full h-full min-h-[460px] bg-slate-900 border border-slate-800 rounded-2xl shadow-xl flex flex-col overflow-hidden">
-            {/* Nagłówek edytora hybrydowego */}
-            <div className="px-4 py-3 bg-slate-950 border-b border-slate-800 flex items-center justify-between gap-2 shrink-0">
-                <div className="flex items-center gap-2.5 min-w-0">
-                    <span className="text-xs font-bold uppercase tracking-wider text-slate-200">
-                        Specyfikacja JSON
-                    </span>
-                    <span
-                        className={`text-[10px] px-2 py-0.5 rounded-full font-semibold border shrink-0 ${specError
-                            ? "bg-amber-500/15 text-amber-300 border-amber-500/30"
-                            : "bg-emerald-500/15 text-emerald-400 border-emerald-500/30"
-                            }`}
-                    >
-                        {specError ? "Edycja / Błąd walidacji" : "GUI ↔ JSON aktywne"}
-                    </span>
+            {/* Nagłówek z przełącznikiem JSON vs Python */}
+            <div className="px-4 py-2.5 bg-slate-950 border-b border-slate-800 flex items-center justify-between gap-2 flex-wrap shrink-0">
+                <div className="flex items-center gap-2">
+                    <div className="flex items-center gap-1 bg-slate-900 p-1 rounded-lg border border-slate-800">
+                        <button
+                            onClick={() => setCodeMode("json")}
+                            className={`px-2.5 py-1 rounded-md text-[11px] font-semibold transition-all cursor-pointer ${isJsonMode
+                                    ? "bg-purple-600 text-white shadow-xs"
+                                    : "text-slate-400 hover:text-slate-200"
+                                }`}
+                        >
+                            Specyfikacja JSON
+                        </button>
+                        <button
+                            onClick={() => {
+                                setIsEditingInMonaco(false);
+                                setCodeMode("python");
+                            }}
+                            className={`px-2.5 py-1 rounded-md text-[11px] font-semibold transition-all cursor-pointer ${!isJsonMode
+                                    ? "bg-emerald-600 text-white shadow-xs"
+                                    : "text-slate-400 hover:text-slate-200"
+                                }`}
+                        >
+                            Python (Polars + Plotly)
+                        </button>
+                    </div>
+
+                    {isJsonMode && (
+                        <span
+                            className={`text-[10px] px-2 py-0.5 rounded-full font-semibold border shrink-0 ${specError
+                                    ? "bg-amber-500/15 text-amber-300 border-amber-500/30"
+                                    : "bg-emerald-500/15 text-emerald-400 border-emerald-500/30"
+                                }`}
+                        >
+                            {specError ? "Błąd walidacji" : "GUI ↔ JSON"}
+                        </span>
+                    )}
                 </div>
 
                 <div className="flex items-center gap-1.5 shrink-0">
-                    <button
-                        onClick={handleFormat}
-                        className="px-2.5 py-1 bg-slate-800 hover:bg-slate-700 text-slate-300 rounded-md text-[11px] font-semibold transition-colors cursor-pointer"
-                        title="Przywróć sformatowany JSON z bieżącego stanu wykresu"
-                    >
-                        Formatuj
-                    </button>
+                    {isJsonMode ? (
+                        <button
+                            onClick={handleFormat}
+                            className="px-2.5 py-1 bg-slate-800 hover:bg-slate-700 text-slate-300 rounded-md text-[11px] font-semibold transition-colors cursor-pointer"
+                            title="Przywróć sformatowany JSON z bieżącego stanu wykresu"
+                        >
+                            Formatuj
+                        </button>
+                    ) : (
+                        <button
+                            onClick={handleOpenInSandbox}
+                            className="px-3 py-1 bg-emerald-600 hover:bg-emerald-500 text-white rounded-md text-[11px] font-semibold transition-colors cursor-pointer flex items-center gap-1 shadow-xs"
+                            title="Przenieś wygenerowany skrypt do izolowanego Sandboxa i uruchom"
+                        >
+                            <span>🐍</span> Otwórz w Sandboxie →
+                        </button>
+                    )}
                     <button
                         onClick={handleCopy}
                         className="px-2.5 py-1 bg-slate-800 hover:bg-slate-700 text-purple-300 rounded-md text-[11px] font-semibold transition-colors cursor-pointer"
@@ -212,18 +279,19 @@ export function ChartSpecEditor({
             <div className="flex-1 min-h-[360px]">
                 <Editor
                     height="100%"
-                    language="json"
+                    language={isJsonMode ? "json" : "python"}
                     theme="vs-dark"
-                    value={editorText}
+                    value={isJsonMode ? editorText : pythonScript}
                     onChange={handleEditorChange}
                     onMount={handleEditorMount}
                     options={{
+                        readOnly: !isJsonMode,
                         fontSize: 12.5,
                         fontFamily: "JetBrains Mono, Fira Code, Consolas, monospace",
                         minimap: { enabled: false },
                         scrollBeyondLastLine: false,
                         automaticLayout: true,
-                        tabSize: 2,
+                        tabSize: isJsonMode ? 2 : 4,
                         formatOnPaste: true,
                         wordWrap: "on",
                         padding: { top: 12, bottom: 12 },
@@ -231,18 +299,26 @@ export function ChartSpecEditor({
                 />
             </div>
 
-            {/* Stopka statusu / błędów walidacji */}
-            {specError ? (
+            {/* Stopka statusu */}
+            {isJsonMode && specError ? (
                 <div className="px-4 py-2 bg-rose-950/90 border-t border-rose-800 text-rose-200 text-[11px] font-mono">
                     ⚠ {specError}
                 </div>
             ) : (
                 <div className="px-4 py-1.5 bg-slate-950/80 border-t border-slate-800 text-slate-500 text-[11px] flex items-center justify-between">
                     <span>
-                        Edytuj dowolne pole lub obiekt <code>layoutOverrides</code>, aby
-                        zaktualizować wykres na żywo
+                        {isJsonMode ? (
+                            <>
+                                Edytuj dowolne pole lub obiekt <code>layoutOverrides</code>, aby
+                                zaktualizować wykres na żywo
+                            </>
+                        ) : (
+                            "Kliknij „Otwórz w Sandboxie”, aby zmodyfikować i uruchomić pełny kod Pythona w kontenerze Docker"
+                        )}
                     </span>
-                    <span className="font-mono">chart_spec.json</span>
+                    <span className="font-mono">
+                        {isJsonMode ? "chart_spec.json" : "export_chart.py"}
+                    </span>
                 </div>
             )}
         </div>

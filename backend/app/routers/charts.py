@@ -1,10 +1,16 @@
 from fastapi import APIRouter, Depends
 
 from app.dependencies import get_registry
-from app.schemas.charts import BarChartRequest, ChartDataRequest, ChartSuggestRequest
+from app.schemas.charts import (
+    BarChartRequest,
+    ChartCodeRequest,
+    ChartDataRequest,
+    ChartSuggestRequest,
+)
 from app.services.charts.bar_chart import build_bar_chart
 from app.services.charts.chart_data import build_chart_data
 from app.services.charts.chart_recommender import recommend_chart_types
+from app.services.charts.code_generation import generate_plotly_code_polars
 from app.services.charts.line_chart import build_line_chart
 from app.services.datasets.registry import DatasetRegistry
 
@@ -58,3 +64,8 @@ def get_chart_suggestion(
         "suggested_y": top["suggested_y"] if top else None,
         "recommendations": recs,
     }
+
+
+@router.post("/api/chart/code")
+def get_chart_plotly_code(req: ChartCodeRequest):
+    return {"status": "success", "code": generate_plotly_code_polars(req)}
