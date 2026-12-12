@@ -247,3 +247,37 @@ def test_chart_data_unknown_group_or_size_column_returns_422(client, upload):
         },
     )
     assert res_size.status_code == 422
+
+
+def test_generated_plotly_code_executes_in_sandbox(client, upload):
+    upload(GROUPED_CSV, "grouped.csv")
+    code_res = client.post(
+        "/api/chart/code",
+        json={
+            "file_id": "grouped.csv",
+            "chart_type": "bar",
+            "x_col": "region",
+            "y_col": "sprzedaz",
+            "group_col": "kategoria",
+            "size_col": "ilosc",
+            "aggregation": "sum",
+            "theme": "dark",
+            "filters": [{"column": "sprzedaz", "operator": "gt", "value": 40}],
+        },
+    )
+    assert code_res.status_code == 200
+    generated_code = code_res.json()["code"]
+    assert "import plotly.graph_objects as go" in generated_code
+
+    sandbox_res = client.post(
+        "/api/sandbox/run",
+        json={
+            "file_id": "grouped.csv",
+            "code": generated_code,
+        },
+    )
+    assert sandbox_res.status_code == 200
+    sb_body = sandbox_res.json()
+    assert sb_body["exit_code"] == 0, sb_body["stderr"]
+    assert sb_body["chart_data"] is not None
+    assert len(sb_body["chart_data"]["data"]) == 2
