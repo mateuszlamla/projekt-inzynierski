@@ -1,111 +1,280 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
+import { useNavigate } from "react-router-dom";
+import { useContainerWidth } from "react-grid-layout";
+import { ReactGridLayout } from "react-grid-layout/legacy";
+import "react-grid-layout/css/styles.css";
+
+import { useDashboardStore } from "../store/useDashboardStore";
+import { useDatasetStore } from "../store/useDatasetStore";
+import { DashboardTile } from "../components/dashboards/DashboardTile";
+import { GRID_COLS } from "../components/dashboards/dashboardLayout";
 
 export default function DashboardsPage() {
-  const [selectedDashboard] = useState("Sprzedaż i Operacje 2026");
+  const navigate = useNavigate();
+  const { width, containerRef, mounted } = useContainerWidth({
+    measureBeforeMount: true,
+  });
 
-  const kpis = [
-    { title: "Przychód Całkowity", value: "1,500,240 zł", delta: "+12.4%", positive: true },
-    { title: "Liczba Transakcji", value: "34,890", delta: "+4.1%", positive: true },
-    { title: "Średnia Wartość Koszyka", value: "43.00 zł", delta: "-1.8%", positive: false },
-    { title: "Wskaźnik Retencji", value: "78.2%", delta: "+3.5%", positive: true },
-  ];
+  const fileId = useDatasetStore((s) => s.fileId);
+  const {
+    dashboards,
+    activeDashboardId,
+    activeDashboard,
+    isDirty,
+    isLoading,
+    isSaving,
+    error,
+    fetchDashboards,
+    selectDashboard,
+    createDashboard,
+    renameActiveDashboard,
+    updateLocalLayout,
+    saveActiveDashboard,
+    removeTileFromActive,
+    deleteActiveDashboard,
+  } = useDashboardStore();
+
+  const [isCreating, setIsCreating] = useState(false);
+  const [newDashName, setNewDashName] = useState("");
+  const [savedToast, setSavedToast] = useState(false);
+
+  useEffect(() => {
+    fetchDashboards();
+  }, [fetchDashboards]);
+
+  const handleCreateSubmit = async (e) => {
+    e.preventDefault();
+    if (!newDashName.trim()) return;
+    await createDashboard(newDashName, fileId);
+    setNewDashName("");
+    setIsCreating(false);
+  };
+
+  const handleSaveLayout = async () => {
+    await saveActiveDashboard();
+    setSavedToast(true);
+    setTimeout(() => setSavedToast(false), 1800);
+  };
+
+  const tiles = activeDashboard?.tiles || [];
+  const layout = activeDashboard?.layout || [];
 
   return (
     <div className="flex flex-col h-full w-full bg-slate-100 font-sans overflow-hidden">
       {/* Pasek kontrolny Dashboardu */}
-      <div className="bg-white border-b border-slate-200 px-6 py-4 flex items-center justify-between shrink-0 shadow-xs">
-        <div className="flex items-center gap-4">
-          <div>
-            <h1 className="text-lg font-bold text-slate-800 flex items-center gap-2">
-              <span>🎛️</span> {selectedDashboard}
+      <div className="bg-white border-b border-slate-200 px-6 py-3.5 flex items-center justify-between gap-4 flex-wrap shrink-0 shadow-xs">
+        <div className="flex items-center gap-3 flex-wrap">
+          <span className="text-lg">🎛️</span>
+
+          {dashboards.length > 0 ? (
+            <>
+              <select
+                value={activeDashboardId || ""}
+                onChange={(e) => selectDashboard(e.target.value)}
+                className="bg-slate-100 border border-slate-200 text-slate-800 font-bold text-sm rounded-xl px-3 py-1.5 outline-none focus:border-purple-500 cursor-pointer"
+              >
+                {dashboards.map((d) => (
+                  <option key={d.id} value={d.id}>
+                    {d.name} ({d.tiles?.length || 0})
+                  </option>
+                ))}
+              </select>
+
+              {activeDashboard && (
+                <input
+                  type="text"
+                  value={activeDashboard.name}
+                  onChange={(e) => renameActiveDashboard(e.target.value)}
+                  className="px-2.5 py-1 text-xs border border-transparent hover:border-slate-200 focus:border-purple-500 focus:bg-white bg-transparent rounded-lg text-slate-600 outline-none w-44"
+                  title="Kliknij, aby zmienić nazwę dashboardu"
+                />
+              )}
+            </>
+          ) : (
+            <h1 className="text-base font-bold text-slate-800">
+              Interaktywne Dashboardy
             </h1>
-            <p className="text-xs text-slate-400">Widok siatki kafelków (react-grid-layout) z filtrami w czasie rzeczywistym</p>
-          </div>
+          )}
+
+          {isDirty && (
+            <span className="text-[11px] bg-amber-50 text-amber-700 border border-amber-200 px-2.5 py-0.5 rounded-full font-semibold">
+              ● Niezapisane zmiany układu
+            </span>
+          )}
+          {savedToast && (
+            <span className="text-[11px] bg-emerald-50 text-emerald-700 border border-emerald-200 px-2.5 py-0.5 rounded-full font-semibold">
+              ✓ Zapisano w SQLite
+            </span>
+          )}
         </div>
 
         {/* Akcje dashboardu */}
-        <div className="flex items-center gap-3">
-          <div className="flex items-center gap-2 bg-slate-100 border border-slate-200 rounded-lg px-3 py-1.5 text-xs text-slate-700">
-            <span className="text-slate-400">Zakres:</span>
-            <span className="font-semibold">Ostatnie 30 dni</span>
-          </div>
-
-          <button className="flex items-center gap-1.5 px-3 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold rounded-lg text-xs transition-colors cursor-pointer">
-            <span>+</span> Dodaj kafelek
-          </button>
-          <button className="px-3.5 py-1.5 bg-blue-600 hover:bg-blue-700 text-white font-semibold rounded-lg text-xs shadow-xs transition-colors cursor-pointer">
-            Zapisz układ
-          </button>
-        </div>
-      </div>
-
-      {/* Pasek filtrów globalnych */}
-      <div className="bg-slate-50 border-b border-slate-200 px-6 py-2.5 flex items-center gap-4 text-xs shrink-0">
-        <span className="font-bold text-slate-500 uppercase tracking-wider text-[11px]">Filtry globalne:</span>
         <div className="flex items-center gap-2">
-          <span className="bg-white border border-slate-200 text-slate-700 px-2.5 py-1 rounded-md font-medium flex items-center gap-1.5 shadow-xs">
-            Region: <strong className="text-blue-600">Wszystkie</strong>
-          </span>
-          <span className="bg-white border border-slate-200 text-slate-700 px-2.5 py-1 rounded-md font-medium flex items-center gap-1.5 shadow-xs">
-            Kategoria: <strong className="text-blue-600">Elektronika</strong>
-          </span>
-          <button className="text-slate-400 hover:text-slate-600 text-[11px] underline ml-2 cursor-pointer">
-            Wyczyść filtry
+          {isCreating ? (
+            <form onSubmit={handleCreateSubmit} className="flex items-center gap-1.5">
+              <input
+                type="text"
+                autoFocus
+                value={newDashName}
+                onChange={(e) => setNewDashName(e.target.value)}
+                placeholder="Nazwa dashboardu..."
+                className="px-2.5 py-1.5 text-xs border border-purple-300 rounded-lg outline-none bg-white w-44"
+              />
+              <button
+                type="submit"
+                disabled={isSaving}
+                className="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white font-semibold rounded-lg text-xs cursor-pointer"
+              >
+                Utwórz
+              </button>
+              <button
+                type="button"
+                onClick={() => setIsCreating(false)}
+                className="px-2 py-1.5 text-slate-500 hover:text-slate-700 text-xs cursor-pointer"
+              >
+                Anuluj
+              </button>
+            </form>
+          ) : (
+            <button
+              type="button"
+              onClick={() => setIsCreating(true)}
+              className="px-3 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold rounded-lg text-xs transition-colors cursor-pointer"
+            >
+              + Nowy dashboard
+            </button>
+          )}
+
+          <button
+            type="button"
+            onClick={() => navigate("/charts/new")}
+            className="px-3 py-1.5 bg-purple-50 hover:bg-purple-100 text-purple-700 border border-purple-200 font-semibold rounded-lg text-xs transition-colors cursor-pointer"
+          >
+            + Dodaj wykres / KPI
           </button>
+
+          {activeDashboard && (
+            <>
+              <button
+                type="button"
+                onClick={handleSaveLayout}
+                disabled={isSaving || !isDirty}
+                className="px-3.5 py-1.5 bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white font-semibold rounded-lg text-xs shadow-xs transition-colors cursor-pointer"
+              >
+                {isSaving ? "Zapisywanie..." : "💾 Zapisz układ"}
+              </button>
+              <button
+                type="button"
+                onClick={deleteActiveDashboard}
+                disabled={isSaving}
+                className="px-2.5 py-1.5 bg-rose-50 hover:bg-rose-100 text-rose-600 border border-rose-200 font-semibold rounded-lg text-xs transition-colors cursor-pointer"
+                title="Usuń bieżący dashboard"
+              >
+                🗑
+              </button>
+            </>
+          )}
         </div>
       </div>
 
-      {/* GŁÓWNA SIATKA DASHBOARDU */}
-      <div className="flex-1 p-6 overflow-y-auto space-y-6">
-        {/* Kafelki KPI */}
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
-          {kpis.map((kpi, idx) => (
-            <div key={idx} className="bg-white p-4 rounded-xl border border-slate-200 shadow-xs flex flex-col justify-between">
-              <span className="text-xs font-semibold text-slate-500">{kpi.title}</span>
-              <div className="flex items-baseline justify-between mt-2">
-                <span className="text-2xl font-bold text-slate-800">{kpi.value}</span>
-                <span className={`text-xs font-semibold px-2 py-0.5 rounded-full ${kpi.positive ? 'bg-emerald-50 text-emerald-700' : 'bg-rose-50 text-rose-700'}`}>
-                  {kpi.delta}
-                </span>
-              </div>
-            </div>
-          ))}
+      {error && (
+        <div className="mx-6 mt-3 p-3 bg-rose-50 border border-rose-200 rounded-xl text-xs text-rose-700 font-medium">
+          {error}
         </div>
+      )}
 
-        {/* Kafelki wykresów w siatce */}
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-          {/* Kafelek 1 */}
-          <div className="bg-white border border-slate-200 rounded-xl p-5 shadow-xs flex flex-col h-80">
-            <div className="flex items-center justify-between border-b border-slate-100 pb-3 mb-4">
-              <div>
-                <h3 className="font-bold text-slate-800 text-sm">Dynamika sprzedaży w czasie</h3>
-                <span className="text-[11px] text-slate-400">Podgląd z próbowaniem LTTB</span>
+      {/* Główny obszar siatki kafelków */}
+      <div ref={containerRef} className="flex-1 overflow-y-auto p-4">
+        {isLoading ? (
+          <div className="h-full flex items-center justify-center text-xs text-slate-500 font-semibold">
+            Ładowanie dashboardów z bazy SQLite...
+          </div>
+        ) : !activeDashboard ? (
+          <div className="h-full flex items-center justify-center">
+            <div className="bg-white border-2 border-dashed border-slate-300 rounded-2xl p-8 max-w-md text-center space-y-3 shadow-2xs">
+              <div className="text-3xl">🎛️</div>
+              <h2 className="text-base font-bold text-slate-800">
+                Brak zapisanych dashboardów
+              </h2>
+              <p className="text-xs text-slate-500 leading-relaxed">
+                Utwórz pusty dashboard przyciskiem powyżej albo przejdź do{" "}
+                <strong>Kreatora Wykresów</strong> lub{" "}
+                <strong>Sandboxa Pythona</strong> i kliknij{" "}
+                <strong>„📌 Przypnij”</strong>.
+              </p>
+              <div className="flex items-center justify-center gap-2 pt-2">
+                <button
+                  type="button"
+                  onClick={() => createDashboard("Dashboard Analityczny", fileId)}
+                  className="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold rounded-xl cursor-pointer"
+                >
+                  + Utwórz pierwszy dashboard
+                </button>
+                <button
+                  type="button"
+                  onClick={() => navigate("/charts/new")}
+                  className="px-4 py-2 bg-purple-600 hover:bg-purple-700 text-white text-xs font-semibold rounded-xl cursor-pointer"
+                >
+                  Otwórz Kreator Wykresów →
+                </button>
               </div>
-              <div className="flex items-center gap-1 text-slate-400">
-                <button className="p-1 hover:bg-slate-100 rounded text-xs cursor-pointer">⋮</button>
-              </div>
-            </div>
-            <div className="flex-1 bg-slate-50 rounded-lg flex items-center justify-center border border-slate-100 text-slate-400 text-xs">
-              [Wykres liniowy: Plotly.js z obsługą Zoom / Pan]
             </div>
           </div>
-
-          {/* Kafelek 2 */}
-          <div className="bg-white border border-slate-200 rounded-xl p-5 shadow-xs flex flex-col h-80">
-            <div className="flex items-center justify-between border-b border-slate-100 pb-3 mb-4">
-              <div>
-                <h3 className="font-bold text-slate-800 text-sm">Udział kategorii w przychodzie</h3>
-                <span className="text-[11px] text-slate-400">Obsługa Cross-filtering (kliknij segment)</span>
+        ) : tiles.length === 0 ? (
+          <div className="h-full flex items-center justify-center">
+            <div className="bg-white border-2 border-dashed border-slate-300 rounded-2xl p-8 max-w-md text-center space-y-3">
+              <div className="text-3xl">📌</div>
+              <h2 className="text-base font-bold text-slate-800">
+                Dashboard „{activeDashboard.name}” jest pusty
+              </h2>
+              <p className="text-xs text-slate-500">
+                Przypnij wykresy lub karty KPI z Kreatora Wykresów albo z
+                Notatnika Sandboxa, aby ułożyć je na siatce.
+              </p>
+              <div className="flex items-center justify-center gap-2 pt-2">
+                <button
+                  type="button"
+                  onClick={() => navigate("/charts/new")}
+                  className="px-4 py-2 bg-purple-600 hover:bg-purple-700 text-white text-xs font-semibold rounded-xl cursor-pointer"
+                >
+                  + Dodaj z Kreatora Wykresów
+                </button>
+                <button
+                  type="button"
+                  onClick={() => navigate("/script-editor")}
+                  className="px-4 py-2 bg-slate-800 hover:bg-slate-700 text-white text-xs font-semibold rounded-xl cursor-pointer"
+                >
+                  🐍 Dodaj z Sandboxa
+                </button>
               </div>
-              <div className="flex items-center gap-1 text-slate-400">
-                <button className="p-1 hover:bg-slate-100 rounded text-xs cursor-pointer">⋮</button>
-              </div>
-            </div>
-            <div className="flex-1 bg-slate-50 rounded-lg flex items-center justify-center border border-slate-100 text-slate-400 text-xs">
-              [Wykres słupkowy / kołowy: Powiązany z filtrem globalnym]
             </div>
           </div>
-        </div>
+        ) : (
+          mounted && (
+            <ReactGridLayout
+              width={width}
+              cols={GRID_COLS}
+              rowHeight={68}
+              margin={[16, 16]}
+              layout={layout}
+              onLayoutChange={updateLocalLayout}
+              draggableHandle=".tile-drag-handle"
+              draggableCancel=".tile-no-drag"
+              isResizable
+              isDraggable
+            >
+              {tiles.map((tile) => (
+                <div key={tile.id}>
+                  <DashboardTile
+                    tile={tile}
+                    globalFilters={activeDashboard.global_filters || []}
+                    onRemove={removeTileFromActive}
+                  />
+                </div>
+              ))}
+            </ReactGridLayout>
+          )
+        )}
       </div>
     </div>
   );

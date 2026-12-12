@@ -1,5 +1,7 @@
 import { useState } from "react";
 import { PlotlyChart } from "../common/PlotlyChart";
+import { useDatasetStore } from "../../store/useDatasetStore";
+import { PinToDashboardModal } from "../dashboards/PinToDashboardModal";
 
 function buildItemsList(result) {
   if (!result) return [];
@@ -26,6 +28,8 @@ function buildItemsList(result) {
 export function SandboxOutputPreview({ isRunning, result }) {
   const [selectedIndex, setSelectedIndex] = useState(0);
   const [prevResult, setPrevResult] = useState(result);
+  const fileId = useDatasetStore((s) => s.fileId);
+  const [isPinOpen, setIsPinOpen] = useState(false);
 
   if (prevResult !== result) {
     setPrevResult(result);
@@ -84,13 +88,12 @@ export function SandboxOutputPreview({ isRunning, result }) {
               key={`${item.kind}-${item.name}-${index}`}
               type="button"
               onClick={() => setSelectedIndex(index)}
-              className={`text-[11px] font-mono px-2.5 py-0.5 rounded font-medium cursor-pointer transition-colors shrink-0 border ${
-                isSelected
-                  ? isChart
-                    ? "bg-purple-600 text-white border-purple-500"
-                    : "bg-emerald-600 text-white border-emerald-500"
-                  : "bg-slate-800/80 text-slate-300 border-slate-700 hover:bg-slate-700"
-              }`}
+              className={`text-[11px] font-mono px-2.5 py-0.5 rounded font-medium cursor-pointer transition-colors shrink-0 border ${isSelected
+                ? isChart
+                  ? "bg-purple-600 text-white border-purple-500"
+                  : "bg-emerald-600 text-white border-emerald-500"
+                : "bg-slate-800/80 text-slate-300 border-slate-700 hover:bg-slate-700"
+                }`}
             >
               {isChart ? "📊 " : "📋 "}
               {item.name}
@@ -98,6 +101,16 @@ export function SandboxOutputPreview({ isRunning, result }) {
             </button>
           );
         })}
+        {chartData && !chartData.format && (
+          <button
+            type="button"
+            onClick={() => setIsPinOpen(true)}
+            className="ml-auto text-[11px] font-semibold px-2.5 py-0.5 rounded bg-emerald-600 hover:bg-emerald-500 text-white cursor-pointer shrink-0 transition-colors"
+            title="Przypnij wygenerowany wykres Plotly do Dashboardu"
+          >
+            📌 Przypnij do Dashboardu
+          </button>
+        )}
       </div>
 
       {/* Podgląd wybranego wykresu */}
@@ -201,6 +214,24 @@ export function SandboxOutputPreview({ isRunning, result }) {
             </table>
           </div>
         </div>
+      )}
+      {isPinOpen && chartData && (
+        <PinToDashboardModal
+          isOpen={isPinOpen}
+          onClose={() => setIsPinOpen(false)}
+          defaultTitle={
+            chartData.layout?.title?.text ||
+            (typeof chartData.layout?.title === "string"
+              ? chartData.layout.title
+              : `Sandbox: ${activeItem.name}`)
+          }
+          fileId={fileId}
+          sandboxChart={{
+            name: activeItem.name,
+            data: chartData.data || [],
+            layout: chartData.layout || {},
+          }}
+        />
       )}
     </div>
   );

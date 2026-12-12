@@ -342,6 +342,10 @@ export default function ChartCreatorPage() {
           setActiveTab={setActiveTab}
           isStylePanelOpen={isStylePanelOpen}
           setIsStylePanelOpen={setIsStylePanelOpen}
+          effX={effX}
+          effY={effY}
+          effColor={effColor}
+          effSize={effSize}
         />
 
         <ChartDropZones
