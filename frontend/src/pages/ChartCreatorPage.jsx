@@ -120,7 +120,7 @@ export default function ChartCreatorPage() {
   useEffect(() => {
     if (!fileId || !effX || !effY) return;
     const timer = setTimeout(() => {
-      fetchChartData(fileId, effX, effY);
+      fetchChartData(fileId, effX, effY, effColor, effSize);
     }, 150);
     return () => clearTimeout(timer);
   }, [

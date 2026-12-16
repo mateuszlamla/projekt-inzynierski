@@ -9,6 +9,11 @@ import {
     buildPlotlyData,
     buildPlotlyLayout,
 } from "../charts/chartBuilders";
+import {
+    getEffectiveTileFilters,
+    applySourceHighlightToTraces,
+    matchesDemoRow,
+} from "./crossFilterUtils";
 import { parseChartSpecJson } from "../charts/chartSpec";
 import { useChartStore } from "../../store/useChartStore";
 import { useDatasetStore } from "../../store/useDatasetStore";
@@ -58,11 +63,23 @@ export function DashboardTile({
     const chartType = cfg.chartType || "bar";
     const aggregation = cfg.aggregation || "sum";
 
+    const isFilterSource = useMemo(
+        () =>
+            (globalFilters || []).some(
+                (f) => f.sourceTileId && f.sourceTileId === tile.id
+            ),
+        [globalFilters, tile.id]
+    );
+
     const mergedFilters = useMemo(() => {
         const own = Array.isArray(cfg.filters) ? cfg.filters : [];
-        const extra = Array.isArray(globalFilters) ? globalFilters : [];
-        return [...own, ...extra];
-    }, [cfg.filters, globalFilters]);
+        const effectiveGlobal = getEffectiveTileFilters(tile, globalFilters);
+        return [...own, ...effectiveGlobal].map((f) => ({
+            column: f.column,
+            operator: f.operator || "eq",
+            value: f.value,
+        }));
+    }, [cfg.filters, tile, globalFilters]);
 
     const requestPayload = useMemo(() => {
         if (tile.type === "sandbox_chart" || !fileId) return null;
@@ -136,21 +153,17 @@ export function DashboardTile({
         };
     }, [requestPayload, requestKey]);
 
+    const filteredDemoRows = useMemo(() => {
+        if (fileId || tile.type === "sandbox_chart") return [];
+        return SAMPLE_DATASET.filter((row) => matchesDemoRow(row, mergedFilters));
+    }, [fileId, tile.type, mergedFilters]);
+
     const demoAgg = useMemo(() => {
         if (fileId || tile.type === "sandbox_chart") {
             return { labels: [], values: [], sizes: null };
         }
-        const filteredDemo = SAMPLE_DATASET.filter((row) =>
-            mergedFilters.every((f) => {
-                if (!f.column) return true;
-                if (f.operator === "eq" || !f.operator) {
-                    return String(row[f.column]) === String(f.value);
-                }
-                return true;
-            })
-        );
         return computeAggregatedData(
-            filteredDemo,
+            filteredDemoRows,
             xCol,
             yCol,
             aggregation,
@@ -158,12 +171,22 @@ export function DashboardTile({
             cfg.limit || "all",
             sizeCol
         );
-    }, [fileId, tile.type, mergedFilters, xCol, yCol, aggregation, cfg.sortOrder, cfg.limit, sizeCol]);
+    }, [
+        fileId,
+        tile.type,
+        filteredDemoRows,
+        xCol,
+        yCol,
+        aggregation,
+        cfg.sortOrder,
+        cfg.limit,
+        sizeCol,
+    ]);
 
     const demoSeries = useMemo(() => {
         if (fileId || tile.type !== "chart" || !groupCol) return null;
         return computeDemoSeries(
-            SAMPLE_DATASET,
+            filteredDemoRows,
             xCol,
             yCol,
             groupCol,
@@ -173,7 +196,19 @@ export function DashboardTile({
             cfg.sortOrder || "none",
             cfg.limit || "all"
         );
-    }, [fileId, tile.type, groupCol, xCol, yCol, sizeCol, aggregation, chartType, cfg.sortOrder, cfg.limit]);
+    }, [
+        fileId,
+        tile.type,
+        groupCol,
+        filteredDemoRows,
+        xCol,
+        yCol,
+        sizeCol,
+        aggregation,
+        chartType,
+        cfg.sortOrder,
+        cfg.limit,
+    ]);
 
     const kpiValue = useMemo(() => {
         if (tile.type !== "kpi") return null;
@@ -265,8 +300,13 @@ export function DashboardTile({
                 title: { text: "" },
             },
         });
+        const highlightedTraces = applySourceHighlightToTraces(
+            traces,
+            tile,
+            globalFilters
+        );
 
-        return { plotData: traces, plotLayout: layout };
+        return { plotData: highlightedTraces, plotLayout: layout };
     }, [
         tile.type,
         cfg,
@@ -280,6 +320,7 @@ export function DashboardTile({
         groupCol,
         sizeCol,
         aggregation,
+        globalFilters,
     ]);
 
     const handleEditInCreator = () => {
@@ -297,13 +338,14 @@ export function DashboardTile({
 
     return (
         <div
-            className={`h-full w-full rounded-xl border shadow-xs flex flex-col overflow-hidden select-none ${isDarkTile
-                ? "bg-slate-900 border-slate-800 text-slate-100"
-                : "bg-white border-slate-200 text-slate-800"
+            className={`h-full w-full rounded-xl border shadow-xs flex flex-col overflow-hidden select-none transition-shadow ${isFilterSource ? "ring-2 ring-purple-500 border-purple-400" : ""
+                } ${isDarkTile
+                    ? "bg-slate-900 border-slate-800 text-slate-100"
+                    : "bg-white border-slate-200 text-slate-800"
                 }`}
         >
             {/* Uchwyt przeciągania kafelka */}
-            <div
+            < div
                 className={`tile-drag-handle px-3.5 py-2 border-b flex items-center justify-between gap-2 cursor-move shrink-0 ${isDarkTile
                     ? "bg-slate-950/70 border-slate-800"
                     : "bg-slate-50/80 border-slate-100"
@@ -321,6 +363,11 @@ export function DashboardTile({
                                 ? "Sandbox"
                                 : chartType.toUpperCase()}
                     </span>
+                    {isFilterSource && (
+                        <span className="text-[10px] px-1.5 py-0.5 rounded bg-purple-100 text-purple-700 font-semibold shrink-0">
+                            🎯 Filtruje
+                        </span>
+                    )}
                 </div>
 
                 <div className="tile-no-drag flex items-center gap-1 shrink-0">
@@ -343,43 +390,44 @@ export function DashboardTile({
                         ✕
                     </button>
                 </div>
-            </div>
+            </div >
 
             {/* Wnętrze kafelka */}
-            <div className="tile-no-drag flex-1 min-h-0 p-3 flex flex-col justify-center overflow-hidden">
-                {tileError ? (
-                    <div className="text-xs text-rose-600 bg-rose-50 border border-rose-200 rounded-lg p-3 text-center">
-                        {tileError}
-                    </div>
-                ) : tile.type === "kpi" ? (
-                    <div className="flex flex-col justify-between h-full px-1">
-                        <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
-                            {AGG_LABELS[aggregation] || "Wartość"} • {yCol}
-                        </span>
-                        <div className="text-2xl font-extrabold text-slate-800 truncate my-1">
-                            {loading ? "..." : formatKpiNumber(kpiValue)}
+            < div className="tile-no-drag flex-1 min-h-0 p-3 flex flex-col justify-center overflow-hidden" >
+                {
+                    tileError ? (
+                        <div className="text-xs text-rose-600 bg-rose-50 border border-rose-200 rounded-lg p-3 text-center" >
+                            {tileError}
                         </div>
-                        <div className="flex items-center justify-between text-[10px] text-slate-400">
-                            <span className="truncate">{fileId || "Szablon demo"}</span>
-                            {tileData?.summary?.categories_count !== undefined && (
-                                <span>Grupy: {tileData.summary.categories_count}</span>
-                            )}
+                    ) : tile.type === "kpi" ? (
+                        <div className="flex flex-col justify-between h-full px-1">
+                            <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+                                {AGG_LABELS[aggregation] || "Wartość"} • {yCol}
+                            </span>
+                            <div className="text-2xl font-extrabold text-slate-800 truncate my-1">
+                                {loading ? "..." : formatKpiNumber(kpiValue)}
+                            </div>
+                            <div className="flex items-center justify-between text-[10px] text-slate-400">
+                                <span className="truncate">{fileId || "Szablon demo"}</span>
+                                {tileData?.summary?.categories_count !== undefined && (
+                                    <span>Grupy: {tileData.summary.categories_count}</span>
+                                )}
+                            </div>
                         </div>
-                    </div>
-                ) : (
-                    <div className="w-full h-full min-h-0">
-                        <PlotlyChart
-                            data={plotData}
-                            layout={plotLayout}
-                            config={{ displayModeBar: false }}
-                            isLoading={loading}
-                            onClick={(e) => onPlotlyClick?.(tile, e)}
-                            onSelected={(e) => onPlotlySelected?.(tile, e)}
-                            style={{ width: "100%", height: "100%", minHeight: "120px" }}
-                        />
-                    </div>
-                )}
-            </div>
-        </div>
+                    ) : (
+                        <div className="w-full h-full min-h-0">
+                            <PlotlyChart
+                                data={plotData}
+                                layout={plotLayout}
+                                config={{ displayModeBar: "hover" }}
+                                isLoading={loading}
+                                onClick={(e) => onPlotlyClick?.(tile, e)}
+                                onSelected={(e) => onPlotlySelected?.(tile, e)}
+                                style={{ width: "100%", height: "100%", minHeight: "120px" }}
+                            />
+                        </div>
+                    )}
+            </div >
+        </div >
     );
 }
