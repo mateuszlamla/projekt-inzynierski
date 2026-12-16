@@ -1,4 +1,4 @@
-export const VALID_CHART_TYPES = ["bar", "line", "scatter", "pie", "heatmap"];
+export const VALID_CHART_TYPES = ["bar", "line", "scatter", "pie", "heatmap", "box"];
 export const VALID_AGGREGATIONS = [
     "sum",
     "mean",

@@ -72,8 +72,18 @@ export function generatePolarsPlotlyCode(
     const sizeCol = spec.sizeCol || "";
 
     const aggNorm =
-        chartType === "scatter" ? "raw" : (spec.aggregation || "sum").toLowerCase();
-    const groupKeys = effGroup ? [xCol, effGroup] : [xCol];
+        chartType === "scatter" || chartType === "box"
+            ? "raw"
+            : chartType === "heatmap" && !effGroup
+                ? "count"
+                : (spec.aggregation || "sum").toLowerCase();
+
+    const groupKeys =
+        chartType === "heatmap" && !effGroup && yCol !== xCol
+            ? [xCol, yCol]
+            : effGroup
+                ? [xCol, effGroup]
+                : [xCol];
     const outYCol = groupKeys.includes(yCol) ? "__agg_value__" : yCol;
     const sizeAlias = "__size_value__";
 
@@ -218,7 +228,9 @@ export function generatePolarsPlotlyCode(
     lines.push("fig = go.Figure()");
     lines.push(`palette = ${pyVal(paletteColors)}`);
 
-    const isHoriz = chartType === "bar" && spec.orientation === "horizontal";
+    const isHoriz =
+        (chartType === "bar" || chartType === "box") &&
+        spec.orientation === "horizontal";
 
     if (chartType === "pie") {
         lines.push("pie_df = agg.head(10)");
@@ -229,11 +241,22 @@ export function generatePolarsPlotlyCode(
         lines.push("    textinfo='label+percent',");
         lines.push("))");
     } else if (chartType === "heatmap") {
-        lines.push(`vals = agg[${pyStr(outYCol)}].to_list()`);
+        const hmRowCol = effGroup || yCol;
         lines.push(
-            "z_rows = [vals[i:i + 4] for i in range(0, len(vals), 4)] or [[0]]"
+            `x_labels = [str(v) for v in agg[${pyStr(xCol)}].unique(maintain_order=True).head(20).to_list()]`
         );
-        lines.push("fig.add_trace(go.Heatmap(z=z_rows))");
+        lines.push(
+            `y_labels = [str(v) for v in agg[${pyStr(hmRowCol)}].unique(maintain_order=True).head(20).to_list()]`
+        );
+        lines.push(
+            `cell_map = {(str(r[${pyStr(xCol)}]), str(r[${pyStr(hmRowCol)}])): float(r[${pyStr(outYCol)}] or 0) for r in agg.to_dicts()}`
+        );
+        lines.push(
+            "z_matrix = [[cell_map.get((xl, yl), 0.0) for xl in x_labels] for yl in y_labels]"
+        );
+        lines.push(
+            "fig.add_trace(go.Heatmap(x=x_labels, y=y_labels, z=z_matrix, colorscale='Viridis'))"
+        );
     } else if (effGroup) {
         lines.push(
             `groups = agg[${pyStr(effGroup)}].unique(maintain_order=True).head(20).to_list()`
@@ -261,6 +284,12 @@ export function generatePolarsPlotlyCode(
             lines.push(
                 `    fig.add_trace(go.Scatter(name=str(g_val), x=xs, y=ys, mode='lines+markers', line={'color': col, 'width': 2.5}, marker={'color': col, 'size': ${sizeCol ? sizeExpr : "7"}}))`
             );
+        } else if (chartType === "box") {
+            const [xArg, yArg] = isHoriz ? ["ys", "xs"] : ["xs", "ys"];
+            const orient = isHoriz ? "'h'" : "'v'";
+            lines.push(
+                `fig.add_trace(go.Box(x=${xArg}, y=${yArg}, orientation=${orient}, marker_color=${pyStr(colorHex)}))`
+            );
         } else {
             lines.push(
                 `    fig.add_trace(go.Scatter(name=str(g_val), x=xs, y=ys, mode='markers', marker={'color': col, 'size': ${sizeExpr}, 'opacity': 0.85}))`
@@ -283,6 +312,12 @@ export function generatePolarsPlotlyCode(
             lines.push(
                 `fig.add_trace(go.Scatter(x=xs, y=ys, mode='lines+markers', line={'color': ${pyStr(colorHex)}, 'width': 3}, marker={'color': ${pyStr(colorHex)}, 'size': ${sizeCol ? sizeExpr : "8"}}))`
             );
+        } else if (chartType === "box") {
+            const [xArg, yArg] = isHoriz ? ["ys", "xs"] : ["xs", "ys"];
+            const orient = isHoriz ? "'h'" : "'v'";
+            lines.push(
+                `fig.add_trace(go.Box(x=${xArg}, y=${yArg}, orientation=${orient}, marker_color=${pyStr(colorHex)}))`
+            );
         } else {
             lines.push(
                 `fig.add_trace(go.Scatter(x=xs, y=ys, mode='markers', marker={'color': ${pyStr(colorHex)}, 'size': ${sizeExpr}, 'opacity': 0.85}))`
@@ -304,6 +339,9 @@ export function generatePolarsPlotlyCode(
     lines.push(`    font={'color': ${pyStr(textColor)}},`);
     if (chartType === "bar" && effGroup) {
         lines.push("    barmode='group',");
+    }
+    if (chartType === "box" && effGroup) {
+        lines.push("    boxmode='group',");
     }
     lines.push(
         `    xaxis={'title': ${pyStr(effXTitle)}, 'tickangle': ${tickAngle}, 'showgrid': ${showGridPy}, 'gridcolor': ${pyStr(gridColor)}},`

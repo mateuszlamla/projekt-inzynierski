@@ -130,12 +130,21 @@ def generate_plotly_code_polars(req: ChartCodeRequest) -> str:
     dla wszystkich typów wykresów, filtrów, grupowania i kodowania rozmiaru.
     """
     chart_type = (req.chart_type or "bar").lower()
-    agg_norm = "raw" if chart_type == "scatter" else (req.aggregation or "sum").lower()
+    if chart_type in ("scatter", "box"):
+        agg_norm = "raw"
+    elif chart_type == "heatmap" and not (req.group_col and req.group_col != req.x_col):
+        agg_norm = "count"
+    else:
+        agg_norm = (req.aggregation or "sum").lower()
     if agg_norm == "none":
         agg_norm = "raw"
 
     eff_group = req.group_col if (req.group_col and req.group_col != req.x_col) else None
-    group_keys = [req.x_col, eff_group] if eff_group else [req.x_col]
+    if chart_type == "heatmap" and not eff_group and req.y_col != req.x_col:
+        group_keys = [req.x_col, req.y_col]
+    else:
+        group_keys = [req.x_col, eff_group] if eff_group else [req.x_col]
+
     out_y_col = "__agg_value__" if req.y_col in group_keys else req.y_col
     has_size = bool(req.size_col)
     size_alias = "__size_value__"
@@ -260,7 +269,7 @@ def generate_plotly_code_polars(req: ChartCodeRequest) -> str:
     lines.append("fig = go.Figure()")
     lines.append(f"palette = {palette_colors!r}")
 
-    is_horiz = chart_type == "bar" and req.orientation == "horizontal"
+    is_horiz = chart_type in ("bar", "box") and req.orientation == "horizontal"
 
     if chart_type == "pie":
         lines.extend(
@@ -275,11 +284,14 @@ def generate_plotly_code_polars(req: ChartCodeRequest) -> str:
             ]
         )
     elif chart_type == "heatmap":
+        hm_row_col = eff_group if eff_group else req.y_col
         lines.extend(
             [
-                f"vals = agg[{out_y_col!r}].to_list()",
-                "z_rows = [vals[i:i + 4] for i in range(0, len(vals), 4)] or [[0]]",
-                "fig.add_trace(go.Heatmap(z=z_rows))",
+                f"x_labels = [str(v) for v in agg[{req.x_col!r}].unique(maintain_order=True).head(20).to_list()]",  # noqa: E501
+                f"y_labels = [str(v) for v in agg[{hm_row_col!r}].unique(maintain_order=True).head(20).to_list()]",  # noqa: E501
+                f"cell_map = {{(str(r[{req.x_col!r}]), str(r[{hm_row_col!r}])): float(r[{out_y_col!r}] or 0) for r in agg.to_dicts()}}",  # noqa: E501
+                "z_matrix = [[cell_map.get((xl, yl), 0.0) for xl in x_labels] for yl in y_labels]",
+                "fig.add_trace(go.Heatmap(x=x_labels, y=y_labels, z=z_matrix, colorscale='Viridis'))",  # noqa: E501
             ]
         )
     elif eff_group:
@@ -313,6 +325,13 @@ def generate_plotly_code_polars(req: ChartCodeRequest) -> str:
                 f"mode='lines+markers', line={{'color': col, 'width': 2.5}}, "
                 f"marker={{'color': col, 'size': {size_arg if has_size else '7'}}}))"
             )
+        elif chart_type == "box":
+            x_expr, y_expr = ("ys", "xs") if (req.orientation == "horizontal") else ("xs", "ys")
+            orient = "'h'" if req.orientation == "horizontal" else "'v'"
+            lines.append(
+                f"    fig.add_trace(go.Box(name=str(g_val), x={x_expr}, y={y_expr}, "
+                f"orientation={orient}, marker_color=col))"
+            )
         else:
             lines.append(
                 "    fig.add_trace(go.Scatter(name=str(g_val), x=xs, y=ys, "
@@ -335,6 +354,13 @@ def generate_plotly_code_polars(req: ChartCodeRequest) -> str:
                 f"line={{'color': {req.color!r}, 'width': 3}}, "
                 f"marker={{'color': {req.color!r}, 'size': {size_arg if has_size else '8'}}}))"
             )
+        elif chart_type == "box":
+            x_expr, y_expr = ("ys", "xs") if (req.orientation == "horizontal") else ("xs", "ys")
+            orient = "'h'" if req.orientation == "horizontal" else "'v'"
+            lines.append(
+                f"fig.add_trace(go.Box(x={x_expr}, y={y_expr}, "
+                f"orientation={orient}, marker_color={req.color!r}))"
+            )
         else:
             lines.append(
                 f"fig.add_trace(go.Scatter(x=xs, y=ys, mode='markers', "
@@ -353,6 +379,7 @@ def generate_plotly_code_polars(req: ChartCodeRequest) -> str:
             f"    plot_bgcolor={plot_bg!r},",
             f"    font={{'color': {text_color!r}}},",
             f"    barmode={'group' if (chart_type == 'bar' and eff_group) else None!r},",
+            f"    boxmode={'group' if (chart_type == 'box' and eff_group) else None!r},",
             f"    xaxis={{'title': {eff_x_title!r}, 'tickangle': {tick_angle}, "
             f"'showgrid': {req.show_grid!r}, 'gridcolor': {grid_color!r}}},",
             f"    yaxis={{'title': {eff_y_title!r}, 'showgrid': {req.show_grid!r}, "

@@ -38,3 +38,24 @@ test("generuje kod scatter z skalowaniem rozmiaru oraz tryb demo bez pliku", () 
     assert.match(code, /def _scale_sizes\(/);
     assert.match(code, /go\.Scatter\(/);
 });
+
+test("generuje macierz 2D go.Heatmap oraz wykres pudełkowy go.Box", () => {
+    const hmCode = generatePolarsPlotlyCode({
+        chartType: "heatmap",
+        xAxis: "region",
+        yAxis: "sprzedaz_pln",
+        groupCol: "kategoria",
+        aggregation: "mean",
+    });
+    assert.match(hmCode, /z_matrix = \[/);
+    assert.match(hmCode, /go\.Heatmap\(/);
+
+    const boxCode = generatePolarsPlotlyCode({
+        chartType: "box",
+        xAxis: "region",
+        yAxis: "sprzedaz_pln",
+        groupCol: "kategoria",
+    });
+    assert.match(boxCode, /go\.Box\(/);
+    assert.match(boxCode, /boxmode='group'/);
+});

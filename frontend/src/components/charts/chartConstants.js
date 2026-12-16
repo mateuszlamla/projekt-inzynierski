@@ -18,26 +18,41 @@ export const MULTI_PALETTES = {
 export const CHART_TYPES = [
   {
     id: "bar",
-    name: "Słupkowy (Bar)",
+    name: "Słupkowy",
     icon: "📊",
     desc: "Porównanie kategorii",
   },
-  { id: "line", name: "Liniowy (Line)", icon: "📈", desc: "Trendy w czasie" },
+  {
+    id: "line",
+    name: "Liniowy",
+    icon: "📈",
+    desc: "Trendy w czasie",
+  },
   {
     id: "scatter",
-    name: "Punktowy (Scatter)",
+    name: "Punktowy",
     icon: "⚬",
     desc: "Zależność dwóch zmiennych",
   },
-  { id: "pie", name: "Kołowy (Pie)", icon: "🥧", desc: "Udziały w całości" },
+  {
+    id: "pie",
+    name: "Kołowy",
+    icon: "🥧",
+    desc: "Udziały w całości",
+  },
   {
     id: "heatmap",
-    name: "Mapa ciepła (Heatmap)",
+    name: "Mapa ciepła",
     icon: "▦",
-    desc: "Rozkład macierzowy",
+    desc: "Macierz krzyżowa 2D",
+  },
+  {
+    id: "box",
+    name: "Pudełkowy",
+    icon: "📦",
+    desc: "Mediana, kwartyle i wartości odstające",
   },
 ];
-
 // Przykładowy zbiór danych używany, gdy użytkownik nie wgrał jeszcze własnego pliku CSV
 export const SAMPLE_DATASET = [
   {
