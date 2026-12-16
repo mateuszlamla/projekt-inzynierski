@@ -81,3 +81,28 @@ class ChartCodeRequest(BaseModel):
     show_grid: bool = True
     show_values: bool = False
     filters: list[ChartFilter] | None = None
+
+
+class ChartRenderRequest(BaseModel):
+    file_id: str
+    chart_type: str = "bar"
+    x_col: str
+    y_col: str
+    group_col: str | None = None
+    size_col: str | None = None
+    aggregation: str = "sum"
+    sort_order: str = "none"
+    limit: int | None = None
+    orientation: str = "vertical"
+    color: str = "#a855f7"
+    palette: str = "custom"
+    theme: str = "white"
+    title: str | None = None
+    x_label: str | None = None
+    y_label: str | None = None
+    rotation: int = 45
+    show_grid: bool = True
+    show_values: bool = False
+    filters: list[ChartFilter] | None = None
+    downsample: bool | None = None
+    downsample_threshold: int | None = 1000

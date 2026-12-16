@@ -22,6 +22,12 @@ export const chartApi = {
     return res.data;
   },
 
+  // Zunifikowany statyczny render PNG (Matplotlib) dla wszystkich typów wykresów
+  renderStaticChart: async (payload) => {
+    const res = await apiClient.post("/api/chart/render", payload);
+    return res.data;
+  },
+
   // Nowy endpoint do zwracania czystych danych JSON pod interaktywne Plotly/Vega (Task 1.2)
   getChartData: async (payload) => {
     const res = await apiClient.post("/api/chart/data", payload);

@@ -30,6 +30,7 @@ const initialConfig = {
  * Globalny magazyn stanu konfiguracji i podglądu wykresów (Sekcja 2)
  */
 let latestChartFetchSeq = 0;
+let latestStaticRenderSeq = 0;
 
 export const useChartStore = create((set, get) => ({
   ...initialConfig,
@@ -198,75 +199,83 @@ export const useChartStore = create((set, get) => ({
     });
   },
 
-  // Asynchroniczne generowanie wykresu
-  generateChart: async (fileId, xColOverride, yColOverride) => {
+  // Asynchroniczne generowanie statycznego wykresu PNG (Matplotlib) dla wszystkich typów wykresów
+  generateChart: async (
+    fileId,
+    xColOverride,
+    yColOverride,
+    groupColOverride,
+    sizeColOverride
+  ) => {
     const state = get();
     const xCol = xColOverride || state.xAxis;
     const yCol = yColOverride || state.yAxis;
+    const groupCol =
+      groupColOverride !== undefined ? groupColOverride : state.color;
+    const sizeCol =
+      sizeColOverride !== undefined ? sizeColOverride : state.size;
 
     if (!fileId || !xCol || !yCol) {
       set({ error: "Wybierz plik oraz kolumny osi X i Y" });
       return;
     }
 
+    const reqSeq = ++latestStaticRenderSeq;
     set({ isLoading: true, error: null });
 
     try {
-      if (state.chartType === "bar") {
-        const payload = {
-          file_id: fileId,
-          x_col: xCol,
-          y_col: yCol,
-          aggregation: state.aggregation,
-          sort_order: state.sortOrder,
-          limit: state.limit === "all" ? null : parseInt(state.limit, 10),
-          orientation: state.orientation,
-          color: state.colorHex,
-          palette: state.palette,
-          theme: state.theme,
-          title: state.title || null,
-          x_label: state.xLabel || null,
-          y_label: state.yLabel || null,
-          rotation: parseInt(state.rotation, 10),
-          show_grid: state.showGrid,
-          show_values: state.showValues,
-          filters:
-            state.filters && state.filters.length > 0 ? state.filters : null,
-        };
+      const payload = {
+        file_id: fileId,
+        chart_type: state.chartType,
+        x_col: xCol,
+        y_col: yCol,
+        group_col: groupCol || null,
+        size_col: sizeCol || null,
+        aggregation:
+          state.chartType === "scatter" || state.chartType === "box"
+            ? "raw"
+            : state.aggregation,
+        sort_order: state.sortOrder,
+        limit: state.limit === "all" ? null : parseInt(state.limit, 10),
+        orientation: state.orientation,
+        color: state.colorHex,
+        palette: state.palette,
+        theme: state.theme,
+        title: state.title || null,
+        x_label: state.xLabel || null,
+        y_label: state.yLabel || null,
+        rotation: parseInt(state.rotation, 10) || 0,
+        show_grid: state.showGrid !== false,
+        show_values: Boolean(state.showValues),
+        filters:
+          state.filters && state.filters.length > 0 ? state.filters : null,
+        downsample: state.downsample,
+        downsample_threshold: state.downsampleThreshold,
+      };
 
-        const res = await chartApi.getBarChart(payload);
-        if (res.error) {
-          set({ error: res.error, isLoading: false });
-          return;
-        }
+      const res = await chartApi.renderStaticChart(payload);
+      if (reqSeq !== latestStaticRenderSeq) return;
 
-        set({
-          chartImage: res.image,
-          pythonCode: res.code,
-          summary: res.summary,
-          isLoading: false,
-        });
-        return res;
-      } else if (state.chartType === "line") {
-        const res = await chartApi.getLineChart(
-          fileId,
-          xCol,
-          yCol,
-        );
-        if (res.error) {
-          set({ error: res.error, isLoading: false });
-          return;
-        }
-
-        set({
-          chartImage: res.image,
-          isLoading: false,
-        });
-        return res;
+      if (res.error) {
+        set({ error: res.error, isLoading: false });
+        return;
       }
-    } catch (err) {
+
       set({
-        error: err.message || "Błąd generowania wykresu",
+        chartImage: res.image,
+        pythonCode: res.code || state.pythonCode,
+        summary: res.summary || state.summary,
+        isLoading: false,
+      });
+      return res;
+    } catch (err) {
+      if (reqSeq !== latestStaticRenderSeq) return;
+      const detail = err.response?.data?.detail;
+      set({
+        error:
+          (typeof detail === "string" ? detail : null) ||
+          err.message ||
+          "Błąd generowania wykresu",
         isLoading: false,
       });
     }

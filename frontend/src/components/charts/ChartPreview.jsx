@@ -90,7 +90,11 @@ export function ChartPreview({
           />
         </div>
       ) : chartImage ? (
-        <div className="w-full flex flex-col items-center">
+        <div
+          className={`w-full flex flex-col items-center transition-opacity ${
+            isLoading ? "opacity-60" : "opacity-100"
+          }`}
+        >
           <img
             src={`data:image/png;base64,${chartImage}`}
             alt="Wygenerowany wykres"
@@ -109,6 +113,13 @@ export function ChartPreview({
               </span>
             </div>
           )}
+        </div>
+      ) : isLoading ? (
+        <div className="w-full h-72 flex flex-col items-center justify-center bg-slate-50 rounded-xl border border-dashed border-slate-200 text-center p-6">
+          <span className="text-3xl mb-2 animate-pulse">⚡</span>
+          <p className="text-sm font-semibold text-slate-700">
+            Renderowanie wykresu Matplotlib (PNG)...
+          </p>
         </div>
       ) : (
         <div className="w-full h-72 flex flex-col items-center justify-center bg-slate-50 rounded-xl border border-dashed border-slate-200 text-center p-6">
