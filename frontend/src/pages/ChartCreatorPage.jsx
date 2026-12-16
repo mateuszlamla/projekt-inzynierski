@@ -5,6 +5,7 @@ import { SAMPLE_DATASET } from "../components/charts/chartConstants";
 import {
   computeAggregatedData,
   computeDemoSeries,
+  computeDemoHeatmap,
   buildPlotlyData,
   buildPlotlyLayout,
 } from "../components/charts/chartBuilders";
@@ -198,6 +199,18 @@ export default function ChartCreatorPage() {
       datasetToUse: SAMPLE_DATASET,
       isBackendData: Boolean(fileId),
       series: activeSeries,
+      heatmapData:
+        chartType === "heatmap"
+          ? fileId
+            ? rawData?.heatmap
+            : computeDemoHeatmap(
+              SAMPLE_DATASET,
+              effX,
+              effY,
+              effColor,
+              aggregation
+            )
+          : null,
       sizes: aggregatedData.sizes,
       counts: fileId ? rawData?.counts : null,
       meta: fileId ? rawData?.meta : null,

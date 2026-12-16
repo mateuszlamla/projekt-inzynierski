@@ -319,10 +319,10 @@ export function ChartStylePanel({ onClose }) {
           </button>
           {openSections.layout && (
             <div className="p-3.5 space-y-4 bg-white border-t border-slate-100">
-              {chartType === "bar" && (
+              {(chartType === "bar" || chartType === "box") && (
                 <div>
                   <label className="block text-[11px] font-bold text-slate-700 uppercase tracking-wide mb-1.5">
-                    Orientacja słupków
+                    Orientacja wykresu
                   </label>
                   <div className="grid grid-cols-2 gap-1.5">
                     <button

@@ -281,3 +281,85 @@ def test_generated_plotly_code_executes_in_sandbox(client, upload):
     assert sb_body["exit_code"] == 0, sb_body["stderr"]
     assert sb_body["chart_data"] is not None
     assert len(sb_body["chart_data"]["data"]) == 2
+
+
+def test_chart_data_true_2d_heatmap_pivot_and_crosstab(client, upload):
+    upload(GROUPED_CSV, "grouped.csv")
+
+    # 1. Pivot 3-kolumnowy: region x kategoria -> SUMA(sprzedaz)
+    pivot_res = client.post(
+        "/api/chart/data",
+        json={
+            "file_id": "grouped.csv",
+            "chart_type": "heatmap",
+            "x_col": "region",
+            "y_col": "sprzedaz",
+            "group_col": "kategoria",
+            "aggregation": "sum",
+        },
+    )
+    assert pivot_res.status_code == 200
+    hm = pivot_res.json()["heatmap"]
+    assert hm is not None
+    assert set(hm["x"]) == {"Północ", "Południe"}
+    assert set(hm["y"]) == {"Elektronika", "Moda"}
+    assert len(hm["z"]) == 2
+    assert len(hm["z"][0]) == 2
+    xi = hm["x"].index("Północ")
+    yi = hm["y"].index("Elektronika")
+    assert hm["z"][yi][xi] == 150.0
+
+    # 2. Tabela krzyżowa 2-kolumnowa: region x kategoria -> Liczność
+    ct_res = client.post(
+        "/api/chart/data",
+        json={
+            "file_id": "grouped.csv",
+            "chart_type": "heatmap",
+            "x_col": "region",
+            "y_col": "kategoria",
+        },
+    )
+    assert ct_res.status_code == 200
+    hm_ct = ct_res.json()["heatmap"]
+    xi_ct = hm_ct["x"].index("Północ")
+    yi_ct = hm_ct["y"].index("Elektronika")
+    assert hm_ct["z"][yi_ct][xi_ct] == 2.0
+
+
+def test_chart_data_box_plot_and_sandbox_code_execution(client, upload):
+    upload(GROUPED_CSV, "grouped.csv")
+    box_res = client.post(
+        "/api/chart/data",
+        json={
+            "file_id": "grouped.csv",
+            "chart_type": "box",
+            "x_col": "region",
+            "y_col": "sprzedaz",
+            "group_col": "kategoria",
+        },
+    )
+    assert box_res.status_code == 200
+    body = box_res.json()
+    assert body["meta"]["chart_type"] == "box"
+    assert body["meta"]["aggregation"] == "raw"
+    assert len(body["series"]) == 2
+
+    code_res = client.post(
+        "/api/chart/code",
+        json={
+            "file_id": "grouped.csv",
+            "chart_type": "heatmap",
+            "x_col": "region",
+            "y_col": "sprzedaz",
+            "group_col": "kategoria",
+            "aggregation": "sum",
+        },
+    )
+    assert code_res.status_code == 200
+    sb_res = client.post(
+        "/api/sandbox/run",
+        json={"file_id": "grouped.csv", "code": code_res.json()["code"]},
+    )
+    assert sb_res.status_code == 200
+    assert sb_res.json()["exit_code"] == 0, sb_res.json()["stderr"]
+    assert sb_res.json()["chart_data"]["data"][0]["type"] == "heatmap"

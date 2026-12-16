@@ -130,10 +130,12 @@ export function computeDemoSeries(
   });
 
   return Object.entries(byGroup).map(([name, rows]) => {
-    if (chartType === "scatter") {
+    if (chartType === "scatter" || chartType === "box") {
       return {
         name,
-        x: rows.map((r) => Number(r[effX]) || 0),
+        x: rows.map((r) =>
+          chartType === "box" ? String(r[effX] ?? "(brak)") : Number(r[effX]) || 0
+        ),
         y: rows.map((r) => Number(r[effY]) || 0),
         sizes: effSize ? rows.map((r) => Number(r[effSize]) || 0) : null,
       };
@@ -157,6 +159,69 @@ export function computeDemoSeries(
 }
 
 /**
+ * Oblicza macierz 2D (x, y, z) dla mapy ciepła w trybie demonstracyjnym.
+ */
+export function computeDemoHeatmap(
+  datasetToUse,
+  effX,
+  effY,
+  effColor = "",
+  aggregation = "sum"
+) {
+  if (!datasetToUse || datasetToUse.length === 0) {
+    return { x: [], y: [], z: [], y_axis_label: effY, value_label: "Wartość" };
+  }
+
+  const rowCol = effColor && effColor !== effX ? effColor : effY;
+  const useMeasure = Boolean(effColor && effColor !== effX);
+
+  const xSet = new Set();
+  const ySet = new Set();
+  const buckets = new Map();
+
+  datasetToUse.forEach((row) => {
+    const xv = String(row[effX] ?? "(brak)");
+    const yv = String(row[rowCol] ?? "(brak)");
+    xSet.add(xv);
+    ySet.add(yv);
+    const key = `${xv}|||${yv}`;
+    if (!buckets.has(key)) buckets.set(key, []);
+    const num = Number(row[effY]);
+    buckets.get(key).push(Number.isFinite(num) ? num : 1);
+  });
+
+  const reduceVals = (items) => {
+    if (!items || !items.length) return 0;
+    if (!useMeasure || aggregation === "count") return items.length;
+    if (aggregation === "mean") {
+      return Math.round((items.reduce((a, b) => a + b, 0) / items.length) * 100) / 100;
+    }
+    if (aggregation === "min") return Math.min(...items);
+    if (aggregation === "max") return Math.max(...items);
+    if (aggregation === "median") {
+      const s = [...items].sort((a, b) => a - b);
+      const m = Math.floor(s.length / 2);
+      return s.length % 2 !== 0 ? s[m] : (s[m - 1] + s[m]) / 2;
+    }
+    return items.reduce((a, b) => a + b, 0);
+  };
+
+  const xLabels = [...xSet].slice(0, 20);
+  const yLabels = [...ySet].slice(0, 20);
+  const zMatrix = yLabels.map((yl) =>
+    xLabels.map((xl) => reduceVals(buckets.get(`${xl}|||${yl}`)))
+  );
+
+  return {
+    x: xLabels,
+    y: yLabels,
+    z: zMatrix,
+    y_axis_label: rowCol,
+    value_label: useMeasure ? `${aggregation.toUpperCase()} (${effY})` : "Liczność",
+  };
+}
+
+/**
  * Budowa serii danych (traces) dla biblioteki Plotly.js.
  */
 export function buildPlotlyData({
@@ -169,6 +234,7 @@ export function buildPlotlyData({
   datasetToUse,
   isBackendData = false,
   series = null,
+  heatmapData = null,
   sizes = null,
   counts = null,
   meta = null,
@@ -364,29 +430,71 @@ export function buildPlotlyData({
       },
     ];
   } else if (chartType === "heatmap") {
-    const chunks = [];
-    for (let i = 0; i < values.length; i += 4) {
-      chunks.push(values.slice(i, i + 4));
-    }
+    const hm =
+      heatmapData ||
+      computeDemoHeatmap(datasetToUse, effX, effY, "", aggregation);
+    const hmRowLabel = hm.y_axis_label || effY;
+    const hmValLabel = hm.value_label || "Wartość";
+
     return [
       {
         type: "heatmap",
-        z:
-          chunks.length > 0
-            ? chunks
-            : [
-              [1, 2, 3],
-              [4, 5, 6],
-            ],
+        x: hm.x || [],
+        y: hm.y || [],
+        z: hm.z || [],
+        text: showValues ? hm.z : undefined,
+        texttemplate: showValues ? "%{text:,.1f}" : undefined,
         colorscale:
           palette === "coolwarm"
             ? "RdBu"
             : palette === "vibrant"
               ? "Plasma"
-              : [
-                [0, theme === "dark" ? "#1e293b" : "#f8fafc"],
-                [1, colorHex || "#a855f7"],
-              ],
+              : palette === "pastel"
+                ? "YlGnBu"
+                : [
+                  [0, theme === "dark" ? "#1e293b" : "#f8fafc"],
+                  [1, colorHex || "#a855f7"],
+                ],
+        colorbar: { title: hmValLabel, thickness: 14 },
+        hovertemplate: `${effX}: <b>%{x}</b><br>${hmRowLabel}: <b>%{y}</b><br>${hmValLabel}: <b>%{z:,.2f}</b><extra></extra>`,
+      },
+    ];
+  } else if (chartType === "box") {
+    const isHoriz = orientation === "horizontal";
+
+    if (hasMultiSeries) {
+      return series.map((s, idx) => {
+        const col = paletteColors[idx % paletteColors.length];
+        return {
+          type: "box",
+          name: s.name,
+          orientation: isHoriz ? "h" : "v",
+          x: isHoriz ? s.y : s.x,
+          y: isHoriz ? s.x : s.y,
+          marker: { color: col },
+          boxmean: showValues ? true : false,
+          boxpoints: "outliers",
+        };
+      });
+    }
+
+    const boxCats = isBackendData
+      ? labels
+      : datasetToUse.map((r) => String(r[effX] ?? "(brak)"));
+    const boxVals = isBackendData
+      ? values
+      : datasetToUse.map((r) => Number(r[effY]) || 0);
+
+    return [
+      {
+        type: "box",
+        name: effY,
+        orientation: isHoriz ? "h" : "v",
+        x: isHoriz ? boxVals : boxCats,
+        y: isHoriz ? boxCats : boxVals,
+        marker: { color: colorHex || "#a855f7" },
+        boxmean: showValues ? true : false,
+        boxpoints: "outliers",
       },
     ];
   }
@@ -421,8 +529,12 @@ export function buildPlotlyLayout({
   const textColor = isDark ? "#f8fafc" : "#1e293b";
   const gridColor = isDark ? "#334155" : "#e2e8f0";
 
-  const isHorizBar = chartType === "bar" && orientation === "horizontal";
+  const isHorizBar =
+    (chartType === "bar" || chartType === "box") &&
+    orientation === "horizontal";
+  const isHeatmap = chartType === "heatmap";
   const hasGroup = Boolean(effColor && effColor !== effX);
+  const heatmapRowDim = hasGroup ? effColor : effY;
 
   const autoTitle =
     title ||
@@ -435,7 +547,8 @@ export function buildPlotlyLayout({
       font: { size: 14, color: textColor, weight: "bold" },
     },
     barmode: chartType === "bar" && hasGroup ? "group" : undefined,
-    showlegend: hasGroup || chartType === "pie",
+    boxmode: chartType === "box" && hasGroup ? "group" : undefined,
+    showlegend: (hasGroup && !isHeatmap) || chartType === "pie",
     legend: hasGroup
       ? {
         orientation: "h",
@@ -452,8 +565,10 @@ export function buildPlotlyLayout({
     xaxis: {
       title: {
         text: isHorizBar
-          ? yLabel || `${aggregation.toUpperCase()
-          } (${effY})`
+          ? yLabel ||
+            (chartType === "box"
+              ? effY
+              : `${aggregation.toUpperCase()} (${effY})`)
           : xLabel || effX,
         font: { color: textColor },
       },
@@ -464,9 +579,14 @@ export function buildPlotlyLayout({
     },
     yaxis: {
       title: {
-        text: isHorizBar
-          ? xLabel || effX
-          : yLabel || `${aggregation.toUpperCase()} (${effY})`,
+        text: isHeatmap
+          ? yLabel || heatmapRowDim
+          : isHorizBar
+            ? xLabel || effX
+            : yLabel ||
+            (chartType === "box" || chartType === "scatter"
+              ? effY
+              : `${aggregation.toUpperCase()} (${effY})`),
         font: { color: textColor },
       },
       autorange: isHorizBar ? "reversed" : true,

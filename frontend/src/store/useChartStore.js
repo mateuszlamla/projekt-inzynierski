@@ -105,7 +105,9 @@ export const useChartStore = create((set, get) => ({
         group_col: groupCol || null,
         size_col: sizeCol || null,
         aggregation:
-          state.chartType === "scatter" ? "raw" : state.aggregation,
+          state.chartType === "scatter" || state.chartType === "box"
+            ? "raw"
+            : state.aggregation,
         sort_order: state.sortOrder,
         limit: state.limit === "all" ? null : parseInt(state.limit, 10),
         chart_type: state.chartType,
@@ -169,17 +171,31 @@ export const useChartStore = create((set, get) => ({
 
   applyRecommendation: (rec) => {
     if (!rec) return;
-    set((state) => ({
-      chartType:
+    set((state) => {
+      const nextType =
         rec.chart_type === "area"
           ? "line"
           : rec.chart_type === "histogram"
             ? "bar"
-            : rec.chart_type,
-      xAxis: rec.suggested_x || state.xAxis,
-      yAxis: rec.suggested_y || state.yAxis,
-      aggregation: rec.default_aggregation || state.aggregation,
-    }));
+            : rec.chart_type;
+
+      if (nextType === "box" && !rec.suggested_y && rec.suggested_x) {
+        return {
+          chartType: "box",
+          yAxis: rec.suggested_x,
+        };
+      }
+
+      return {
+        chartType: nextType,
+        xAxis: rec.suggested_x || state.xAxis,
+        yAxis: rec.suggested_y || state.yAxis,
+        aggregation:
+          rec.default_aggregation && rec.default_aggregation !== "none"
+            ? rec.default_aggregation
+            : state.aggregation,
+      };
+    });
   },
 
   // Asynchroniczne generowanie wykresu

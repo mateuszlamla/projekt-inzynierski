@@ -6,6 +6,7 @@ import { SAMPLE_DATASET } from "../charts/chartConstants";
 import {
     computeAggregatedData,
     computeDemoSeries,
+    computeDemoHeatmap,
     buildPlotlyData,
     buildPlotlyLayout,
 } from "../charts/chartBuilders";
@@ -90,7 +91,7 @@ export function DashboardTile({
             group_col: groupCol || null,
             size_col: sizeCol || null,
             aggregation:
-                tile.type === "chart" && chartType === "scatter"
+                tile.type === "chart" && (chartType === "scatter" || chartType === "box")
                     ? "raw"
                     : aggregation,
             sort_order: cfg.sortOrder || "none",
@@ -265,6 +266,18 @@ export function DashboardTile({
             datasetToUse: SAMPLE_DATASET,
             isBackendData: Boolean(fileId),
             series: fileId ? tileData?.series : demoSeries,
+            heatmapData:
+                chartType === "heatmap"
+                    ? fileId
+                        ? tileData?.heatmap
+                        : computeDemoHeatmap(
+                            filteredDemoRows,
+                            xCol,
+                            yCol,
+                            groupCol,
+                            aggregation
+                        )
+                    : null,
             sizes: aggObj.sizes,
             counts: fileId ? tileData?.counts : null,
             meta: fileId ? tileData?.meta : null,
@@ -273,6 +286,9 @@ export function DashboardTile({
             theme: cfg.theme || "white",
             showValues: Boolean(cfg.showValues),
             orientation: cfg.orientation || "vertical",
+            filteredDemoRows,
+            tile,
+            globalFilters,
         });
 
         const layout = buildPlotlyLayout({
@@ -308,12 +324,13 @@ export function DashboardTile({
 
         return { plotData: highlightedTraces, plotLayout: layout };
     }, [
-        tile.type,
+        tile,
         cfg,
         fileId,
         tileData,
         demoAgg,
         demoSeries,
+        filteredDemoRows,
         chartType,
         xCol,
         yCol,
