@@ -8,6 +8,11 @@ import { useDashboardStore } from "../store/useDashboardStore";
 import { useDatasetStore } from "../store/useDatasetStore";
 import { DashboardTile } from "../components/dashboards/DashboardTile";
 import { GRID_COLS } from "../components/dashboards/dashboardLayout";
+import { DashboardFilterBar } from "../components/dashboards/DashboardFilterBar";
+import {
+  extractClickFilter,
+  extractSelectionFilters,
+} from "../components/dashboards/crossFilterUtils";
 
 export default function DashboardsPage() {
   const navigate = useNavigate();
@@ -32,6 +37,11 @@ export default function DashboardsPage() {
     saveActiveDashboard,
     removeTileFromActive,
     deleteActiveDashboard,
+    addManualGlobalFilter,
+    toggleCrossFilter,
+    setTileSelectionFilters,
+    removeGlobalFilter,
+    clearGlobalFilters,
   } = useDashboardStore();
 
   const [isCreating, setIsCreating] = useState(false);
@@ -54,6 +64,22 @@ export default function DashboardsPage() {
     await saveActiveDashboard();
     setSavedToast(true);
     setTimeout(() => setSavedToast(false), 1800);
+  };
+
+  const handleTilePlotlyClick = (tile, eData) => {
+    const clickFilter = extractClickFilter(tile, eData);
+    if (clickFilter) {
+      toggleCrossFilter(clickFilter);
+    }
+  };
+
+  const handleTilePlotlySelected = (tile, eData) => {
+    if (!eData || !eData.points || eData.points.length === 0) {
+      setTileSelectionFilters(tile.id, []);
+      return;
+    }
+    const selFilters = extractSelectionFilters(tile, eData);
+    setTileSelectionFilters(tile.id, selFilters);
   };
 
   const tiles = activeDashboard?.tiles || [];
@@ -177,6 +203,15 @@ export default function DashboardsPage() {
         </div>
       </div>
 
+      {activeDashboard && (
+        <DashboardFilterBar
+          dashboard={activeDashboard}
+          onAddManualFilter={addManualGlobalFilter}
+          onRemoveFilter={removeGlobalFilter}
+          onClearAll={clearGlobalFilters}
+        />
+      )}
+
       {error && (
         <div className="mx-6 mt-3 p-3 bg-rose-50 border border-rose-200 rounded-xl text-xs text-rose-700 font-medium">
           {error}
@@ -269,6 +304,8 @@ export default function DashboardsPage() {
                     tile={tile}
                     globalFilters={activeDashboard.global_filters || []}
                     onRemove={removeTileFromActive}
+                    onPlotlyClick={handleTilePlotlyClick}
+                    onPlotlySelected={handleTilePlotlySelected}
                   />
                 </div>
               ))}

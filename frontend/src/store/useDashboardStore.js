@@ -5,6 +5,10 @@ import {
     hasLayoutChanged,
     sanitizeLayoutItems,
 } from "../components/dashboards/dashboardLayout";
+import {
+    toggleTileCrossFilter,
+    replaceTileSelectionFilters,
+} from "../components/dashboards/crossFilterUtils";
 
 export const useDashboardStore = create((set, get) => ({
     dashboards: [],
@@ -264,5 +268,89 @@ export const useDashboardStore = create((set, get) => ({
             });
             throw err;
         }
+    },
+    addManualGlobalFilter: ({ column, operator, value, fileId = null }) => {
+        const active = get().activeDashboard;
+        if (!active || !column) return;
+
+        const newFilter = {
+            id: `gf_${Date.now().toString(36)}`,
+            column,
+            operator: operator || "eq",
+            value,
+            sourceTileId: null,
+            sourceTitle: null,
+            fileId: fileId || active.file_id || null,
+        };
+
+        set({
+            activeDashboard: {
+                ...active,
+                global_filters: [...(active.global_filters || []), newFilter],
+            },
+            isDirty: true,
+        });
+    },
+
+    toggleCrossFilter: (crossFilter) => {
+        const active = get().activeDashboard;
+        if (!active || !crossFilter) return;
+
+        const nextFilters = toggleTileCrossFilter(
+            active.global_filters || [],
+            crossFilter
+        );
+        set({
+            activeDashboard: {
+                ...active,
+                global_filters: nextFilters,
+            },
+        });
+    },
+
+    setTileSelectionFilters: (sourceTileId, selectionFilters) => {
+        const active = get().activeDashboard;
+        if (!active) return;
+
+        const nextFilters = replaceTileSelectionFilters(
+            active.global_filters || [],
+            sourceTileId,
+            selectionFilters
+        );
+        set({
+            activeDashboard: {
+                ...active,
+                global_filters: nextFilters,
+            },
+        });
+    },
+
+    removeGlobalFilter: (filterId) => {
+        const active = get().activeDashboard;
+        if (!active) return;
+
+        const remaining = (active.global_filters || []).filter(
+            (f) => f.id !== filterId
+        );
+        set({
+            activeDashboard: {
+                ...active,
+                global_filters: remaining,
+            },
+            isDirty: true,
+        });
+    },
+
+    clearGlobalFilters: () => {
+        const active = get().activeDashboard;
+        if (!active) return;
+
+        set({
+            activeDashboard: {
+                ...active,
+                global_filters: [],
+            },
+            isDirty: true,
+        });
     },
 }));
