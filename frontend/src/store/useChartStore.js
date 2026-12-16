@@ -29,6 +29,8 @@ const initialConfig = {
 /**
  * Globalny magazyn stanu konfiguracji i podglądu wykresów (Sekcja 2)
  */
+let latestChartFetchSeq = 0;
+
 export const useChartStore = create((set, get) => ({
   ...initialConfig,
 
@@ -92,6 +94,7 @@ export const useChartStore = create((set, get) => ({
       return;
     }
 
+    const reqSeq = ++latestChartFetchSeq;
     set({ isLoading: true, error: null });
 
     try {
@@ -113,6 +116,8 @@ export const useChartStore = create((set, get) => ({
       };
 
       const res = await chartApi.getChartData(payload);
+      if (reqSeq !== latestChartFetchSeq) return;
+
       if (res.status === "error" || res.error) {
         set({
           error: res.error || "Błąd pobierania danych wykresu",
@@ -128,6 +133,7 @@ export const useChartStore = create((set, get) => ({
       });
       return res;
     } catch (err) {
+      if (reqSeq !== latestChartFetchSeq) return;
       set({
         error: err.message || "Błąd pobierania danych wykresu",
         isLoading: false,

@@ -407,14 +407,10 @@ export function buildPlotlyLayout({
   xLabel,
   yLabel,
   showGrid,
-  showValues,
   rotation,
-  colorHex,
   theme,
-  palette,
   orientation,
   sortOrder,
-  limit,
   layoutOverrides = null,
 }) {
   const isDark = theme === "dark";
@@ -478,8 +474,7 @@ export function buildPlotlyLayout({
       gridcolor: gridColor,
       tickfont: { color: textColor },
     },
-    uirevision: "true",
-    datarevision: `${effX}_${effY}_${effColor}_${effSize}_${aggregation}_${chartType}_${colorHex}_${theme}_${palette}_${title}_${xLabel}_${yLabel}_${showGrid}_${showValues}_${rotation}_${orientation}_${sortOrder}_${limit}_${JSON.stringify(layoutOverrides || {})} `,
+    uirevision: `${effX}_${effY}_${effColor}_${chartType}_${orientation}_${sortOrder}`,
   };
 
   if (!layoutOverrides || typeof layoutOverrides !== "object") {
