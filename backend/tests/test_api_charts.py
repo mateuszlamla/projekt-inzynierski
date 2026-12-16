@@ -1,3 +1,5 @@
+import base64
+
 import numpy as np
 
 AGGREGATION_CSV = (
@@ -123,6 +125,7 @@ def test_unknown_file_returns_404(client):
         client.post("/plot/bar", json={"file_id": "brak.csv", "x_col": "a", "y_col": "b"}),
         client.get("/plot/line", params={"file_id": "brak.csv", "x_col": "a", "y_col": "b"}),
         client.post("/api/chart/data", json={"file_id": "brak.csv", "x_col": "a", "y_col": "b"}),
+        client.post("/api/chart/render", json={"file_id": "brak.csv", "x_col": "a", "y_col": "b"}),
         client.post("/api/chart/suggest", json={"file_id": "brak.csv", "columns": ["a"]}),
     ]
 
@@ -363,3 +366,84 @@ def test_chart_data_box_plot_and_sandbox_code_execution(client, upload):
     assert sb_res.status_code == 200
     assert sb_res.json()["exit_code"] == 0, sb_res.json()["stderr"]
     assert sb_res.json()["chart_data"]["data"][0]["type"] == "heatmap"
+
+
+def test_unified_chart_render_endpoint_all_chart_types(client, upload):
+    upload(GROUPED_CSV, "grouped.csv")
+    configs = [
+        {
+            "chart_type": "bar",
+            "x_col": "region",
+            "y_col": "sprzedaz",
+            "group_col": "kategoria",
+            "show_values": True,
+        },
+        {
+            "chart_type": "line",
+            "x_col": "region",
+            "y_col": "sprzedaz",
+            "theme": "dark",
+        },
+        {
+            "chart_type": "scatter",
+            "x_col": "sprzedaz",
+            "y_col": "ilosc",
+            "group_col": "kategoria",
+            "size_col": "ilosc",
+        },
+        {
+            "chart_type": "pie",
+            "x_col": "region",
+            "y_col": "sprzedaz",
+            "palette": "viridis",
+        },
+        {
+            "chart_type": "heatmap",
+            "x_col": "region",
+            "y_col": "sprzedaz",
+            "group_col": "kategoria",
+            "show_values": True,
+        },
+        {
+            "chart_type": "box",
+            "x_col": "region",
+            "y_col": "sprzedaz",
+            "group_col": "kategoria",
+        },
+    ]
+
+    for cfg in configs:
+        res = client.post("/api/chart/render", json={"file_id": "grouped.csv", **cfg})
+        assert res.status_code == 200, f"Render failed for {cfg['chart_type']}: {res.text}"
+        body = res.json()
+        assert body["status"] == "success"
+        raw_png = base64.b64decode(body["image"])
+        assert raw_png.startswith(b"\x89PNG\r\n\x1a\n")
+        assert "import plotly.graph_objects as go" in body["code"]
+        assert body["meta"]["chart_type"] == cfg["chart_type"]
+
+
+def test_unified_chart_render_rejects_unsupported_type_and_unknown_column(client, upload):
+    upload(GROUPED_CSV, "grouped.csv")
+
+    bad_type = client.post(
+        "/api/chart/render",
+        json={
+            "file_id": "grouped.csv",
+            "chart_type": "radar_3d",
+            "x_col": "region",
+            "y_col": "sprzedaz",
+        },
+    )
+    assert bad_type.status_code == 422
+
+    bad_col = client.post(
+        "/api/chart/render",
+        json={
+            "file_id": "grouped.csv",
+            "chart_type": "pie",
+            "x_col": "nie_istnieje",
+            "y_col": "sprzedaz",
+        },
+    )
+    assert bad_col.status_code == 422

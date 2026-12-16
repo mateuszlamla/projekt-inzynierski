@@ -5,6 +5,7 @@ from app.schemas.charts import (
     BarChartRequest,
     ChartCodeRequest,
     ChartDataRequest,
+    ChartRenderRequest,
     ChartSuggestRequest,
 )
 from app.services.charts.bar_chart import build_bar_chart
@@ -12,6 +13,7 @@ from app.services.charts.chart_data import build_chart_data
 from app.services.charts.chart_recommender import recommend_chart_types
 from app.services.charts.code_generation import generate_plotly_code_polars
 from app.services.charts.line_chart import build_line_chart
+from app.services.charts.static_chart import build_static_chart
 from app.services.datasets.registry import DatasetRegistry
 
 router = APIRouter(tags=["charts"])
@@ -69,3 +71,12 @@ def get_chart_suggestion(
 @router.post("/api/chart/code")
 def get_chart_plotly_code(req: ChartCodeRequest):
     return {"status": "success", "code": generate_plotly_code_polars(req)}
+
+
+@router.post("/api/chart/render")
+def render_static_chart(
+    req: ChartRenderRequest,
+    registry: DatasetRegistry = Depends(get_registry),
+):
+    lf = registry.get_lazy_frame(req.file_id)
+    return {"status": "success", **build_static_chart(lf, req)}

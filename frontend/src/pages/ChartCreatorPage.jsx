@@ -140,6 +140,40 @@ export default function ChartCreatorPage() {
     fetchChartData,
   ]);
 
+  // Automatyczny re-render statycznego PNG (Matplotlib), gdy aktywny jest tryb static
+  useEffect(() => {
+    if (renderEngine !== "static" || !fileId || !effX || !effY) return;
+    const timer = setTimeout(() => {
+      generateChart(fileId, effX, effY, effColor, effSize);
+    }, 200);
+    return () => clearTimeout(timer);
+  }, [
+    renderEngine,
+    fileId,
+    effX,
+    effY,
+    effColor,
+    effSize,
+    aggregation,
+    chartType,
+    sortOrder,
+    limit,
+    orientation,
+    colorHex,
+    palette,
+    theme,
+    title,
+    xLabel,
+    yLabel,
+    rotation,
+    showGrid,
+    showValues,
+    filters,
+    downsample,
+    downsampleThreshold,
+    generateChart,
+  ]);
+
   const aggregatedData = useMemo(() => {
     if (fileId) {
       return {
@@ -301,7 +335,11 @@ export default function ChartCreatorPage() {
       alert("Najpierw wgraj plik CSV!");
       return;
     }
-    generateChart(fileId, effX, effY);
+    if (renderEngine !== "static") {
+      setRenderEngine("static");
+    } else {
+      generateChart(fileId, effX, effY, effColor, effSize);
+    }
   };
 
   const handleGetSuggestions = () => {
