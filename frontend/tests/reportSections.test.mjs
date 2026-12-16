@@ -2,15 +2,20 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 
 import {
+  AI_STATUS,
   SECTION_STATUS,
+  aiDescriptionRequest,
+  aiStatus,
   buildReportRequest,
   connectedNodes,
   defaultReportTitle,
+  isAiEdited,
+  itemsMissingAi,
   moveItem,
   newTextItem,
   sectionStatus,
   syncReportItems,
-  usesAiDescriptions,
+  withGeneratedDescription,
 } from "../src/components/pipeline/reportSections.js";
 
 const statsRequest = { file_id: "dane.csv", columns: null };
@@ -74,7 +79,7 @@ test("żądanie raportu zachowuje kolejność i pomija niegotowe pozycje", () =>
     file_id: "dane.csv",
     sections: [
       { type: "text", heading: "Wstęp", content: "Opis danych." },
-      { type: "bar_chart", request: barRequest, ai_description: false },
+      { type: "bar_chart", request: barRequest },
     ],
   });
 });
@@ -108,15 +113,72 @@ test("bez własnego tytułu raport dostaje nazwę zbioru danych", () => {
   assert.equal(defaultReportTitle(null), "Raport");
 });
 
-test("opis AI włączony przy sekcji trafia do żądania", () => {
-  const items = [{ ...nodeItem("bar"), aiDescription: true }, nodeItem("stats")];
+const barNode = nodes[2];
+const generatedBar = () => ({
+  ...nodeItem("bar"),
+  aiDescription: true,
+  ...withGeneratedDescription(barNode, { text: "Opis z modelu.", model: "model-x" }),
+});
+
+test("wygenerowany opis AI trafia do żądania jako gotowy tekst", () => {
+  const items = [generatedBar(), nodeItem("stats")];
 
   const request = buildReportRequest("", items, nodes);
 
+  assert.deepEqual(request.sections[0].ai_description, {
+    text: "Opis z modelu.",
+    model: "model-x",
+    edited: false,
+  });
+  assert.equal("ai_description" in request.sections[1], false);
+});
+
+test("poprawiony opis jest oznaczony jako edytowany", () => {
+  const item = { ...generatedBar(), aiText: "  Mój opis.  " };
+
+  const [section] = buildReportRequest("", [item], nodes).sections;
+
+  assert.equal(isAiEdited(item), true);
+  assert.deepEqual(section.ai_description, { text: "Mój opis.", model: "model-x", edited: true });
+});
+
+test("wyłączony albo pusty opis nie trafia do raportu", () => {
+  const off = { ...generatedBar(), aiDescription: false };
+  const empty = { ...generatedBar(), aiText: "  " };
+
+  for (const item of [off, empty]) {
+    const [section] = buildReportRequest("", [item], nodes).sections;
+    assert.equal("ai_description" in section, false);
+  }
+});
+
+test("stan opisu AI zależy od tekstu i wyniku węzła", () => {
+  assert.equal(aiStatus(nodeItem("bar"), barNode), AI_STATUS.OFF);
+  assert.equal(aiStatus({ ...nodeItem("bar"), aiDescription: true }, barNode), AI_STATUS.MISSING);
+  assert.equal(aiStatus(generatedBar(), barNode), AI_STATUS.READY);
+
+  const changedNode = { ...barNode, data: { request: { ...barRequest, y_col: "ilosc" } } };
+  assert.equal(aiStatus(generatedBar(), changedNode), AI_STATUS.STALE);
+});
+
+test("brakujące opisy tylko dla gotowych sekcji w raporcie", () => {
+  const items = [
+    { ...nodeItem("bar"), aiDescription: true },
+    { ...nodeItem("stats", false), aiDescription: true },
+    { ...nodeItem("line"), aiDescription: true },
+    generatedBar(),
+  ];
+
+  const missing = itemsMissingAi(items, nodes);
+
   assert.deepEqual(
-    request.sections.map((s) => s.ai_description),
-    [true, false],
+    missing.map((i) => i.nodeId),
+    ["bar"],
   );
-  assert.equal(usesAiDescriptions(request), true);
-  assert.equal(usesAiDescriptions(buildReportRequest("", [nodeItem("stats")], nodes)), false);
+});
+
+test("żądanie opisu AI zawiera typ sekcji i wynik węzła", () => {
+  assert.deepEqual(aiDescriptionRequest(barNode), {
+    section: { type: "bar_chart", request: barRequest },
+  });
 });

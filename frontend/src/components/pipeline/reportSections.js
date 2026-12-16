@@ -28,7 +28,11 @@ export function connectedNodes(reportNodeId, nodes, edges) {
 /**
  * Lista pozycji raportu: zapisana kolejność i ustawienia użytkownika, uzupełniona
  * o nowo podłączone węzły (na końcu) i bez węzłów, które zostały odłączone.
- * Pozycja węzła: { key, kind: "node", nodeId, include, aiDescription }
+ * Pozycja węzła: { key, kind: "node", nodeId, include, aiDescription, ...pola opisu AI }
+ *   aiDescription: czy sekcja ma mieć opis AI
+ *   aiText: opis widoczny w raporcie (po poprawkach użytkownika)
+ *   aiGeneratedText, aiModel: opis w wersji z modelu i nazwa modelu
+ *   aiRequestKey: wynik węzła, dla którego opis został wygenerowany
  * Akapit tekstu: { key, kind: "text", heading, content }
  */
 export function syncReportItems(savedItems, connected) {
@@ -57,9 +61,57 @@ export function sectionStatus(node) {
   return node.data?.request ? SECTION_STATUS.READY : SECTION_STATUS.PENDING;
 }
 
-// Czy raport poprosi model językowy o opis choć jednej sekcji (generowanie trwa wtedy dłużej)
-export function usesAiDescriptions(request) {
-  return request.sections.some((s) => s.ai_description);
+// Stan opisu AI pozycji węzła
+export const AI_STATUS = {
+  OFF: "off", // sekcja nie ma mieć opisu
+  MISSING: "missing", // opis włączony, ale jeszcze bez tekstu
+  STALE: "stale", // wynik węzła zmienił się po wygenerowaniu opisu
+  READY: "ready",
+};
+
+// Opis jest aktualny, dopóki węzeł ma to samo żądanie co w chwili generowania
+export function requestKey(request) {
+  return JSON.stringify(request ?? null);
+}
+
+export function aiStatus(item, node) {
+  if (!item.aiDescription) return AI_STATUS.OFF;
+  if (!item.aiText?.trim()) return AI_STATUS.MISSING;
+  const request = node?.data?.request;
+  if (request && item.aiRequestKey !== requestKey(request)) return AI_STATUS.STALE;
+  return AI_STATUS.READY;
+}
+
+// Treść żądania POST /api/reports/ai-description dla węzła z obliczonym wynikiem
+export function aiDescriptionRequest(node) {
+  return { section: { type: REPORTABLE_NODE_TYPES[node.type], request: node.data.request } };
+}
+
+// Zmiany pozycji po wygenerowaniu opisu; poprzednie poprawki użytkownika są zastępowane
+export function withGeneratedDescription(node, { text, model }) {
+  return {
+    aiText: text,
+    aiGeneratedText: text,
+    aiModel: model,
+    aiRequestKey: requestKey(node.data.request),
+  };
+}
+
+export function isAiEdited(item) {
+  return item.aiGeneratedText != null && item.aiText !== item.aiGeneratedText;
+}
+
+// Sekcje trafiające do raportu, które mają włączony opis AI, ale jeszcze bez tekstu
+export function itemsMissingAi(items, nodes) {
+  return items.filter((item) => {
+    if (item.kind !== "node" || !item.include) return false;
+    const node = nodes.find((n) => n.id === item.nodeId);
+    return (
+      node &&
+      sectionStatus(node) === SECTION_STATUS.READY &&
+      aiStatus(item, node) === AI_STATUS.MISSING
+    );
+  });
 }
 
 export function moveItem(items, index, offset) {
@@ -96,11 +148,16 @@ export function buildReportRequest(title, items, nodes) {
 
     const node = nodes.find((n) => n.id === item.nodeId);
     if (!item.include || !node || sectionStatus(node) !== SECTION_STATUS.READY) continue;
-    sections.push({
-      type: REPORTABLE_NODE_TYPES[node.type],
-      request: node.data.request,
-      ai_description: Boolean(item.aiDescription),
-    });
+    const section = { type: REPORTABLE_NODE_TYPES[node.type], request: node.data.request };
+    // Opis idzie jako gotowy tekst: podgląd i PDF pokazują to samo i nie wołają modelu
+    if (aiStatus(item, node) !== AI_STATUS.OFF && item.aiText?.trim()) {
+      section.ai_description = {
+        text: item.aiText.trim(),
+        model: item.aiModel ?? null,
+        edited: isAiEdited(item),
+      };
+    }
+    sections.push(section);
   }
 
   // Nagłówek raportu opisuje zbiór danych pierwszej sekcji z wynikami

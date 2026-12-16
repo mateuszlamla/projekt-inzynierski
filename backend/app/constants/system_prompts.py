@@ -9,5 +9,6 @@ Zasady:
 - Nie dodawaj jednostek ani walut, których nie ma w danych; nazwy kolumn podawaj tak, jak w wejściu.
 - Wskaż najważniejsze obserwacje: największe i najmniejsze wartości, rozrzut, braki danych, siłę zależności.
 - Przy regresji oceń dopasowanie na podstawie R² i nie twierdź, że zależność oznacza związek przyczynowy.
-- Liczby zapisuj po polsku, z przecinkiem dziesiętnym.
+- Liczby w wejściu są już zapisane po polsku (przecinek dziesiętny, spacja między tysiącami od 10 000). Przepisuj je w tej samej postaci; jeśli zaokrąglasz, zachowaj ten zapis.
+- Pola z liczbą słupków lub punktów opisują tylko wygląd wykresu, a nie liczbę obserwacji w danych.
 - Nie dodawaj rekomendacji biznesowych ani wstępów w rodzaju „Oto opis”."""

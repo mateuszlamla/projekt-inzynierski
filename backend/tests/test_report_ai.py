@@ -3,10 +3,10 @@ import pytest
 from app.dependencies import get_describer
 from app.exceptions import ServiceUnavailableError
 from app.main import app
-from app.schemas.reports import ReportRequest
+from app.schemas.reports import AiDescriptionRequest, ReportRequest
 from app.services.ai.base import ResultDescriber
-from app.services.reports.builder import build_report
-from app.services.reports.facts import MAX_CHART_POINTS, chart_facts
+from app.services.reports.builder import build_report, describe_section
+from app.services.reports.facts import MAX_CHART_POINTS, chart_facts, polish_numbers
 from tests.conftest import SALES_CSV
 
 
@@ -31,102 +31,183 @@ def loaded(registry):
     return registry
 
 
+@pytest.fixture
+def describer():
+    fake = FakeDescriber()
+    app.dependency_overrides[get_describer] = lambda: fake
+    yield fake
+    app.dependency_overrides.pop(get_describer, None)
+
+
 def _report(*sections) -> ReportRequest:
     return ReportRequest.model_validate(
         {"title": "Raport", "file_id": "sprzedaz.csv", "sections": list(sections)}
     )
 
 
-def _descriptive(ai=True):
-    return {"type": "descriptive", "ai_description": ai, "request": {"file_id": "sprzedaz.csv"}}
+def _section(section: dict):
+    return AiDescriptionRequest.model_validate({"section": section}).section
 
 
-def test_section_gets_ai_description(loaded):
-    describer = FakeDescriber()
+DESCRIPTIVE = {"type": "descriptive", "request": {"file_id": "sprzedaz.csv"}}
+BAR = {
+    "type": "bar_chart",
+    "request": {"file_id": "sprzedaz.csv", "x_col": "region", "y_col": "sprzedaz"},
+}
+REGRESSION = {
+    "type": "regression",
+    "request": {"file_id": "sprzedaz.csv", "x_col": "ilosc", "y_col": "sprzedaz"},
+}
 
-    section = build_report(_report(_descriptive()), loaded, describer)["sections"][0]
 
-    assert section["kind"] == "descriptive"
-    assert section["ai"] == {
+# Raport wyświetla gotowy opis z żądania
+
+
+def test_report_shows_description_from_request(loaded):
+    section = {
+        **DESCRIPTIVE,
+        "ai_description": {"text": "Pierwszy.\n\nDrugi.", "model": "fake-model"},
+    }
+
+    result = build_report(_report(section), loaded)["sections"][0]
+
+    assert result["kind"] == "descriptive"
+    assert result["ai"] == {
         "model": "fake-model",
-        "paragraphs": ["Pierwszy akapit.", "Drugi akapit."],
+        "edited": False,
+        "paragraphs": ["Pierwszy.", "Drugi."],
     }
     # Zestawienie dla modelu nie trafia do szablonu
-    assert "facts" not in section
+    assert "facts" not in result
 
 
-def test_model_gets_only_aggregates(loaded):
-    describer = FakeDescriber()
+def test_section_without_description_has_no_ai_box(loaded):
+    result = build_report(_report(DESCRIPTIVE), loaded)["sections"][0]
 
-    build_report(_report(_descriptive()), loaded, describer)
-
-    heading, facts = describer.calls[0]
-    assert heading == "Statystyki opisowe"
-    assert facts["liczba_wierszy"] == 4
-    assert [c["column"] for c in facts["kolumny_liczbowe"]] == ["sprzedaz", "ilosc"]
-    # Wartości tekstowe pojawiają się tylko jako zliczenia najczęstszych wartości
-    region = next(c for c in facts["kolumny_kategoryczne"] if c["column"] == "region")
-    assert region["top_values"][0] == {"value": "Kraków", "count": 2}
+    assert "ai" not in result
 
 
-def test_section_without_flag_does_not_call_model(loaded):
-    describer = FakeDescriber()
-
-    section = build_report(_report(_descriptive(ai=False)), loaded, describer)["sections"][0]
-
-    assert describer.calls == []
-    assert "ai" not in section
+def test_empty_description_is_rejected():
+    with pytest.raises(ValueError):
+        _report({**DESCRIPTIVE, "ai_description": {"text": "   "}})
 
 
-def test_model_error_keeps_section_and_shows_message(loaded):
-    describer = FakeDescriber(error=ServiceUnavailableError("Brak połączenia z modelem."))
-
-    section = build_report(_report(_descriptive()), loaded, describer)["sections"][0]
-
-    assert section["kind"] == "descriptive"
-    assert section["numeric"]
-    assert section["ai"] == {"model": "fake-model", "error": "Brak połączenia z modelem."}
-
-
-def test_failed_section_is_not_described(loaded):
-    describer = FakeDescriber()
-    broken = {
-        "type": "descriptive",
-        "ai_description": True,
-        "request": {"file_id": "sprzedaz.csv", "columns": ["nie_ma"]},
+def test_preview_and_pdf_do_not_call_model(client, upload, describer):
+    upload()
+    body = {
+        "title": "Raport",
+        "file_id": "sprzedaz.csv",
+        "sections": [{**DESCRIPTIVE, "ai_description": {"text": "Opis.", "model": "m"}}],
     }
 
-    section = build_report(_report(broken), loaded, describer)["sections"][0]
+    res = client.post("/api/reports/preview", json=body)
 
-    assert section["kind"] == "error"
+    assert res.status_code == 200
     assert describer.calls == []
+
+
+def test_preview_labels_edited_description(client, upload):
+    upload()
+    section = {
+        **DESCRIPTIVE,
+        "ai_description": {"text": "Poprawiony opis.", "model": "fake-model", "edited": True},
+    }
+
+    res = client.post(
+        "/api/reports/preview",
+        json={"title": "Raport", "file_id": "sprzedaz.csv", "sections": [section]},
+    )
+
+    assert res.status_code == 200
+    assert "Opis wygenerowany przez model językowy fake-model" in res.text
+    assert "i poprawiony przez autora raportu" in res.text
+    assert "Poprawiony opis." in res.text
+
+
+# Generowanie opisu jednej sekcji
+
+
+def test_describe_section_returns_text_and_model(loaded):
+    fake = FakeDescriber("Opis z modelu.")
+
+    result = describe_section(_section(DESCRIPTIVE), loaded, fake)
+
+    assert result == {"text": "Opis z modelu.", "model": "fake-model"}
+    assert fake.calls[0][0] == "Statystyki opisowe"
+
+
+def test_model_gets_only_aggregates_in_polish_notation(loaded):
+    fake = FakeDescriber()
+
+    describe_section(_section(DESCRIPTIVE), loaded, fake)
+
+    _, facts = fake.calls[0]
+    assert facts["liczba_wierszy"] == "4"
+    numeric = {c["column"]: c for c in facts["kolumny_liczbowe"]}
+    assert list(numeric) == ["sprzedaz", "ilosc"]
+    assert all(isinstance(v, str) for v in numeric["sprzedaz"].values())
+    # Wartości tekstowe pojawiają się tylko jako zliczenia najczęstszych wartości
+    region = next(c for c in facts["kolumny_kategoryczne"] if c["column"] == "region")
+    assert region["top_values"][0] == {"value": "Kraków", "count": "2"}
 
 
 def test_chart_and_regression_facts(loaded):
-    describer = FakeDescriber()
-    bar = {
-        "type": "bar_chart",
-        "ai_description": True,
-        "request": {"file_id": "sprzedaz.csv", "x_col": "region", "y_col": "sprzedaz"},
-    }
-    regression = {
-        "type": "regression",
-        "ai_description": True,
-        "request": {"file_id": "sprzedaz.csv", "x_col": "ilosc", "y_col": "sprzedaz"},
-    }
+    fake = FakeDescriber()
 
-    build_report(_report(bar, regression), loaded, describer)
+    describe_section(_section(BAR), loaded, fake)
+    describe_section(_section(REGRESSION), loaded, fake)
 
-    (_, bar_facts), (_, regression_facts) = describer.calls
+    (_, bar_facts), (_, regression_facts) = fake.calls
     assert bar_facts["typ_wykresu"] == "słupkowy"
-    assert bar_facts["agregacja"] == "Suma"
-    assert {p["x"]: p["y"] for p in bar_facts["punkty"]} == {
-        "Kraków": 400.0,
-        "Gdańsk": 200.0,
-    }
-    assert regression_facts["wspolczynnik_kierunkowy"] == pytest.approx(10.0)
-    assert regression_facts["r2"] == pytest.approx(1.0)
-    assert regression_facts["liczba_obserwacji"] == 3
+    assert bar_facts["wartosci_na_osi_y"] == "Suma kolumny sprzedaz dla każdej wartości region"
+    # Liczba słupków ma własną nazwę, żeby model nie brał jej za liczbę obserwacji
+    assert bar_facts["liczba_slupkow"] == "2"
+    assert "liczba_punktow" not in bar_facts
+    assert {p["x"]: p["y"] for p in bar_facts["punkty"]} == {"Kraków": "400", "Gdańsk": "200"}
+    assert regression_facts["wspolczynnik_kierunkowy"] == "10"
+    assert regression_facts["r2"] == "1"
+    assert regression_facts["liczba_obserwacji"] == "3"
+
+
+def test_api_generates_description(client, upload, describer):
+    upload()
+
+    res = client.post("/api/reports/ai-description", json={"section": DESCRIPTIVE})
+
+    assert res.status_code == 200
+    assert res.json() == {"text": "Pierwszy akapit.\n\nDrugi akapit.", "model": "fake-model"}
+
+
+def test_api_returns_503_when_model_fails(client, upload, describer):
+    upload()
+    describer.error = ServiceUnavailableError("Brak połączenia z modelem.")
+
+    res = client.post("/api/reports/ai-description", json={"section": DESCRIPTIVE})
+
+    assert res.status_code == 503
+    assert res.json() == {"detail": "Brak połączenia z modelem."}
+
+
+def test_api_reports_broken_section_without_calling_model(client, upload, describer):
+    upload()
+    broken = {"type": "descriptive", "request": {"file_id": "sprzedaz.csv", "columns": ["nie_ma"]}}
+
+    res = client.post("/api/reports/ai-description", json={"section": broken})
+
+    assert res.status_code == 422
+    assert describer.calls == []
+
+
+def test_api_rejects_text_section(client, describer):
+    res = client.post(
+        "/api/reports/ai-description",
+        json={"section": {"type": "text", "content": "Akapit"}},
+    )
+
+    assert res.status_code == 422
+
+
+# Zestawienia dla modelu
 
 
 def test_long_line_series_is_sampled_evenly():
@@ -137,21 +218,19 @@ def test_long_line_series_is_sampled_evenly():
 
     points = facts["punkty_wybrane_rownomiernie"]
     assert len(points) == MAX_CHART_POINTS
-    assert points[0] == {"x": 0, "y": 0.0}
-    assert points[-1] == {"x": 99, "y": 99.0}
-    assert facts["maksimum"] == {"x": 99, "y": 99.0}
-    assert facts["liczba_punktow"] == 100
+    assert points[0] == {"x": "0", "y": "0"}
+    assert points[-1] == {"x": "99", "y": "99"}
+    assert facts["maksimum"] == {"x": "99", "y": "99"}
+    assert facts["liczba_punktow"] == "100"
 
 
-def test_preview_shows_ai_description(client, upload):
-    upload()
-    app.dependency_overrides[get_describer] = lambda: FakeDescriber("Opis z modelu.")
+def test_polish_numbers_keeps_text_and_booleans():
+    facts = {"a": 12345.678, "b": [1998, 0.5], "c": "tekst", "d": True, "e": None}
 
-    res = client.post(
-        "/api/reports/preview",
-        json={"title": "Raport", "file_id": "sprzedaz.csv", "sections": [_descriptive()]},
-    )
-
-    assert res.status_code == 200
-    assert "Opis wygenerowany przez model językowy fake-model" in res.text
-    assert "Opis z modelu." in res.text
+    assert polish_numbers(facts) == {
+        "a": "12 345,678",
+        "b": ["1998", "0,5"],
+        "c": "tekst",
+        "d": True,
+        "e": None,
+    }
