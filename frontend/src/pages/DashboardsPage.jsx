@@ -47,6 +47,7 @@ export default function DashboardsPage() {
   const [isCreating, setIsCreating] = useState(false);
   const [newDashName, setNewDashName] = useState("");
   const [savedToast, setSavedToast] = useState(false);
+  const [isConfirmingDelete, setIsConfirmingDelete] = useState(false);
 
   useEffect(() => {
     fetchDashboards();
@@ -64,6 +65,11 @@ export default function DashboardsPage() {
     await saveActiveDashboard();
     setSavedToast(true);
     setTimeout(() => setSavedToast(false), 1800);
+  };
+
+  const handleConfirmDelete = async () => {
+    await deleteActiveDashboard();
+    setIsConfirmingDelete(false);
   };
 
   const handleTilePlotlyClick = (tile, eData) => {
@@ -191,7 +197,7 @@ export default function DashboardsPage() {
               </button>
               <button
                 type="button"
-                onClick={deleteActiveDashboard}
+                onClick={() => setIsConfirmingDelete(true)}
                 disabled={isSaving}
                 className="px-2.5 py-1.5 bg-rose-50 hover:bg-rose-100 text-rose-600 border border-rose-200 font-semibold rounded-lg text-xs transition-colors cursor-pointer"
                 title="Usuń bieżący dashboard"
@@ -313,6 +319,57 @@ export default function DashboardsPage() {
           )
         )}
       </div>
+      {isConfirmingDelete && activeDashboard && (
+        <div
+          onClick={() => !isSaving && setIsConfirmingDelete(false)}
+          className="fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-4"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="bg-white text-slate-800 rounded-2xl border border-slate-200 shadow-2xl w-full max-w-sm overflow-hidden"
+          >
+            <div className="px-5 py-4 bg-rose-50/70 border-b border-rose-100 flex items-center gap-2.5">
+              <span className="text-base">⚠️</span>
+              <h3 className="text-sm font-bold text-rose-900">
+                Usunąć dashboard?
+              </h3>
+            </div>
+
+            <div className="p-5 text-xs text-slate-600 space-y-2 leading-relaxed">
+              <p>
+                Czy na pewno chcesz bezpowrotnie usunąć dashboard{" "}
+                <strong className="text-slate-900">
+                  „{activeDashboard.name}”
+                </strong>
+                ?
+              </p>
+              <p className="text-[11px] text-slate-400">
+                Wraz z nim zostanie usunięty układ siatki oraz przypięte kafelki (
+                {tiles.length}). Tej operacji nie można cofnąć.
+              </p>
+            </div>
+
+            <div className="px-5 py-3.5 bg-slate-50 border-t border-slate-200 flex items-center justify-end gap-2 text-xs">
+              <button
+                type="button"
+                disabled={isSaving}
+                onClick={() => setIsConfirmingDelete(false)}
+                className="px-3.5 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-100 text-slate-700 font-semibold cursor-pointer"
+              >
+                Anuluj
+              </button>
+              <button
+                type="button"
+                disabled={isSaving}
+                onClick={handleConfirmDelete}
+                className="px-4 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-700 disabled:opacity-50 text-white font-semibold shadow-xs cursor-pointer"
+              >
+                {isSaving ? "Usuwanie..." : "Usuń dashboard"}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
