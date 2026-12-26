@@ -12,6 +12,8 @@ export const datasetApi = {
       headers: {
         "Content-Type": "multipart/form-data",
       },
+      // Bez limitu czasu: duży plik może się wgrywać dłużej niż domyślne 30 s
+      timeout: 0,
     });
     return res.data;
   },

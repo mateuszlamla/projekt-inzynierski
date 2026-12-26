@@ -1,3 +1,4 @@
+import ast
 import asyncio
 import json
 import logging
@@ -13,6 +14,9 @@ from functools import lru_cache
 from app.config import get_settings
 
 logger = logging.getLogger(__name__)
+
+# 128 + SIGKILL: tak kończy się kontener ubity po przekroczeniu limitu pamięci
+OUT_OF_MEMORY_EXIT_CODE = 137
 
 
 @dataclass
@@ -65,22 +69,37 @@ def _to_host_path(path: str) -> str:
     return abs_path
 
 
+def _uses_df(code: str) -> bool:
+    """Czy skrypt odwołuje się do `df`. Przy błędzie składni zakładamy, że tak."""
+    try:
+        tree = ast.parse(code)
+    except (SyntaxError, ValueError):
+        return True
+    return any(isinstance(node, ast.Name) and node.id == "df" for node in ast.walk(tree))
+
+
 def _prepare_script(code: str, has_dataset: bool) -> str:
     """
     Wstrzykuje środowisko startowe (prelude) oraz automatyczne przechwytywanie
     wykresów (Plotly/Matplotlib) i przekształconych tabel (Polars) po kodzie użytkownika.
     """
     if has_dataset:
+        # `df` to cały zbiór w pamięci, więc czytamy go tylko wtedy, gdy jest używany.
+        # `lf` czyta leniwie i działa także dla danych większych niż limit pamięci
+        load_df = 'pl.read_parquet("/data/dataset.parquet")' if _uses_df(code) else "None"
         prelude = (
             "import polars as pl\n"
             "import numpy as np\n"
             "try:\n"
-            '    df = pl.read_parquet("/data/dataset.parquet")\n'
+            '    lf = pl.scan_parquet("/data/dataset.parquet")\n'
+            f"    df = {load_df}\n"
             "except Exception as _e:\n"
             "    import sys\n"
             '    print(f"Błąd ładowania ramki danych: {_e}", file=sys.stderr)\n'
             "    df = pl.DataFrame()\n"
+            "    lf = df.lazy()\n"
             "_initial_df_id = id(df)\n"
+            "_initial_lf_id = id(lf)\n"
             "# --- Kod użytkownika ---\n"
         )
     else:
@@ -88,7 +107,9 @@ def _prepare_script(code: str, has_dataset: bool) -> str:
             "import polars as pl\n"
             "import numpy as np\n"
             "df = None\n"
+            "lf = None\n"
             "_initial_df_id = id(df)\n"
+            "_initial_lf_id = id(lf)\n"
             "# --- Kod użytkownika ---\n"
         )
 
@@ -133,6 +154,8 @@ def _prepare_script(code: str, has_dataset: bool) -> str:
         "                },\n"
         "            })\n"
         "    for _k, _v in _user_items:\n"
+        "        if _k == 'lf' and id(_v) == _initial_lf_id:\n"
+        "            continue\n"
         "        if isinstance(_v, pl.LazyFrame):\n"
         "            _v = _v.limit(50).collect()\n"
         "        if isinstance(_v, pl.DataFrame):\n"
@@ -265,6 +288,12 @@ async def execute_code_in_sandbox(
         exit_code = proc.returncode or 0
         stdout = stdout_bytes.decode("utf-8", errors="replace")
         stderr = stderr_bytes.decode("utf-8", errors="replace")
+        if exit_code == OUT_OF_MEMORY_EXIT_CODE:
+            stderr += (
+                f"Błąd: Skrypt przekroczył limit pamięci Sandboxa ({memory}). "
+                "Dla dużych zbiorów użyj `lf` zamiast `df`, np. "
+                'lf.group_by("kolumna").len().collect(engine="streaming").'
+            )
 
     except TimeoutError:
         timed_out = True
