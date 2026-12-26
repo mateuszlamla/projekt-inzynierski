@@ -7,7 +7,7 @@ from app.config import get_settings
 from app.dependencies import get_registry
 from app.exceptions import DatasetNotFoundError
 from app.schemas.sandbox import SandboxRunRequest, SandboxRunResponse
-from app.services.datasets.registry import DatasetRegistry
+from app.services.datasets.registry import DatasetRegistry, safe_file_name
 from app.services.sandbox.executor import execute_code_in_sandbox
 
 router = APIRouter(tags=["sandbox"])
@@ -41,7 +41,7 @@ async def run_sandbox_script(
                     dataset_path = manager.parquet_path
             except DatasetNotFoundError:
                 fallback = os.path.join(registry.storage_dir, f"{req.file_id}.parquet")
-                if os.path.exists(fallback):
+                if req.file_id == safe_file_name(req.file_id) and os.path.exists(fallback):
                     dataset_path = fallback
                 else:
                     raise

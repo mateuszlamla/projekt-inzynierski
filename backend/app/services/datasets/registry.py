@@ -1,9 +1,21 @@
 import os
+import re
+from typing import BinaryIO
 
 import polars as pl
 
 from app.exceptions import DatasetNotFoundError
 from app.services.datasets.dataset_manager import DatasetManager
+
+# Znaki niedozwolone w nazwach plików Windows oraz takie, które psują ścieżki:
+# [ ] * ? Polars traktuje jak wzorzec, a apostrof łamie generowany kod Pythona
+UNSAFE_FILE_NAME_CHARS = re.compile(r"[<>:\"|?*\[\]'\x00-\x1f]")
+
+
+def safe_file_name(file_name: str) -> str:
+    """Sama nazwa pliku, bez katalogów i znaków specjalnych."""
+    base_name = file_name.replace("\\", "/").rsplit("/", 1)[-1]
+    return UNSAFE_FILE_NAME_CHARS.sub("_", base_name)
 
 
 class DatasetRegistry:
@@ -15,7 +27,8 @@ class DatasetRegistry:
         self.storage_dir = storage_dir
         self._managers: dict[str, DatasetManager] = {}
 
-    def load(self, file_name: str, content: bytes) -> DatasetManager:
+    def load(self, file_name: str, content: bytes | BinaryIO) -> DatasetManager:
+        file_name = safe_file_name(file_name)
         source_type = file_name.split(".")[-1].lower()
         manager = DatasetManager(file_name, source_type, self.storage_dir)
         manager.load_file(content)
@@ -37,7 +50,7 @@ class DatasetRegistry:
             return self._managers[file_id].get_lazy_frame()
 
         parquet_path = os.path.join(self.storage_dir, f"{file_id}.parquet")
-        if os.path.exists(parquet_path):
+        if file_id == safe_file_name(file_id) and os.path.exists(parquet_path):
             return pl.scan_parquet(parquet_path)
 
         raise DatasetNotFoundError(

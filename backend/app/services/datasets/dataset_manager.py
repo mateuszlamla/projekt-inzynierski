@@ -1,6 +1,7 @@
-import io
 import os
+import shutil
 import uuid
+from typing import BinaryIO
 
 import polars as pl
 
@@ -8,6 +9,19 @@ from app.exceptions import InvalidRequestError
 from app.services.datasets.steps import TYPE_MAP, apply_step
 
 SUPPORTED_SOURCE_TYPES = ("csv", "json")
+COPY_CHUNK_SIZE = 1024 * 1024
+
+
+def _apply_type_overrides(lf: pl.LazyFrame, type_overrides: dict | None) -> pl.LazyFrame:
+    if not type_overrides:
+        return lf
+    columns = lf.collect_schema().names()
+    cast_exprs = [
+        pl.col(col).cast(TYPE_MAP[dtype], strict=False)
+        for col, dtype in type_overrides.items()
+        if dtype in TYPE_MAP and col in columns
+    ]
+    return lf.with_columns(cast_exprs) if cast_exprs else lf
 
 
 class DatasetManager:
@@ -27,31 +41,60 @@ class DatasetManager:
         self.columns: dict[str, str] = {}
         self.pipeline_steps: list[dict] = []
 
-    def load_file(self, file_bytes: bytes, type_overrides: dict | None = None):
+    def load_file(self, source: bytes | BinaryIO, type_overrides: dict | None = None):
+        """
+        Zapisuje wgrany plik na dysk kawałkami i konwertuje go do Parquet.
+        CSV jest przetwarzany strumieniowo, więc nie musi mieścić się w pamięci.
+        """
         if self.source_type not in SUPPORTED_SOURCE_TYPES:
             raise InvalidRequestError(
                 f"Nieobsługiwany format pliku '.{self.source_type}'. Wybierz plik CSV lub JSON."
             )
 
         os.makedirs(self.storage_dir, exist_ok=True)
-        buffer = io.BytesIO(file_bytes)
+        # Pliki robocze mają unikalne nazwy, a gotowy Parquet podmieniamy na końcu:
+        # nieudane wgranie nie niszczy wcześniejszej wersji zbioru
+        temp_base = os.path.join(self.storage_dir, f".upload-{uuid.uuid4().hex}")
+        raw_path = f"{temp_base}.{self.source_type}"
+        temp_parquet = f"{temp_base}.parquet"
 
-        if self.source_type == "csv":
-            df = pl.read_csv(buffer, ignore_errors=True, infer_schema_length=10000)
-        else:
-            df = pl.read_json(buffer)
+        try:
+            with open(raw_path, "wb") as raw:
+                if isinstance(source, bytes):
+                    raw.write(source)
+                else:
+                    shutil.copyfileobj(source, raw, COPY_CHUNK_SIZE)
 
-        if type_overrides:
-            cast_exprs = [
-                pl.col(col).cast(TYPE_MAP[dtype], strict=False)
-                for col, dtype in type_overrides.items()
-                if dtype in TYPE_MAP and col in df.columns
-            ]
-            if cast_exprs:
-                df = df.with_columns(cast_exprs)
+            if self.source_type == "csv":
+                self._csv_to_parquet(raw_path, temp_parquet, type_overrides)
+            else:
+                # Zwykłego JSON nie da się czytać strumieniowo
+                df = pl.read_json(raw_path)
+                _apply_type_overrides(df.lazy(), type_overrides).collect().write_parquet(
+                    temp_parquet
+                )
 
-        df.write_parquet(self.parquet_path)
+            os.replace(temp_parquet, self.parquet_path)
+        finally:
+            for path in (raw_path, temp_parquet):
+                if os.path.exists(path):
+                    os.remove(path)
+
         self._refresh_metadata()
+
+    @staticmethod
+    def _csv_to_parquet(csv_path: str, parquet_path: str, type_overrides: dict | None):
+        def convert(**options):
+            lf = pl.scan_csv(csv_path, **options)
+            _apply_type_overrides(lf, type_overrides).sink_parquet(parquet_path)
+
+        try:
+            # Szybka ścieżka: typy z pierwszych wierszy, błąd zamiast cichego gubienia
+            convert(infer_schema_length=10000)
+        except pl.exceptions.ComputeError:
+            # Dalej w pliku jest wartość niepasująca do typu (np. 2.5 w kolumnie
+            # liczb całkowitych), więc wyznaczamy typy z całego pliku
+            convert(infer_schema_length=None, ignore_errors=True)
 
     def get_lazy_frame(self) -> pl.LazyFrame:
         lf = pl.scan_parquet(self.parquet_path)

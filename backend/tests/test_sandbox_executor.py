@@ -102,3 +102,26 @@ async def test_sandbox_no_chart_returns_none():
 
     assert result.exit_code == 0
     assert result.chart_data is None
+
+
+@pytest.mark.anyio
+async def test_sandbox_lazy_frame_does_not_load_df(tmp_path):
+    parquet_file = tmp_path / "lazy.parquet"
+    pl.DataFrame({"x": [1, 2, 3]}).write_parquet(parquet_file)
+
+    code = "print(lf.select(pl.col('x').sum()).collect().item())\nprint(globals()['df'])"
+    result = await execute_code_in_sandbox(code, dataset_path=str(parquet_file), timeout=5.0)
+
+    assert result.exit_code == 0, result.stderr
+    assert result.stdout.split() == ["6", "None"]
+    # Sama ramka `lf` nie pojawia się jako tabela wynikowa
+    assert result.output_objects == []
+
+
+@pytest.mark.anyio
+async def test_sandbox_explains_out_of_memory():
+    code = "data = bytearray(200 * 1024 * 1024)"
+    result = await execute_code_in_sandbox(code, timeout=10.0, memory_limit="64m")
+
+    assert result.exit_code == 137
+    assert "limit pamięci" in result.stderr

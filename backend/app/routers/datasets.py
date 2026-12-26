@@ -7,11 +7,13 @@ router = APIRouter(tags=["datasets"])
 
 
 @router.post("/upload-csv")
-async def upload_csv(
+def upload_csv(
     file: UploadFile = File(...),
     registry: DatasetRegistry = Depends(get_registry),
 ):
-    manager = registry.load(file.filename, await file.read())
+    # Zwykłe def: FastAPI uruchamia je w puli wątków, więc długa konwersja
+    # nie blokuje innych żądań. file.file to plik tymczasowy, nie bufor w pamięci
+    manager = registry.load(file.filename, file.file)
     return {
         "status": "success",
         "file_id": manager.file_id,
