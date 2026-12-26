@@ -133,7 +133,7 @@ export default function PipelinePage() {
   };
 
   return (
-    <div className="flex h-full w-full bg-slate-100 font-sans text-slate-800 overflow-hidden select-none">
+    <div className="flex h-full w-full bg-page font-sans text-slate-800 overflow-hidden select-none">
       {/* PANEL BOCZNY (TOOLBOX) */}
       <NodePalette nodesCount={nodes.length} edgesCount={edges.length} />
 
@@ -144,7 +144,7 @@ export default function PipelinePage() {
         onDrop={handleCanvasDrop}
         className="flex-1 h-full relative overflow-hidden bg-slate-50 cursor-default"
         style={{
-          backgroundImage: "radial-gradient(#cbd5e1 1.2px, transparent 1.2px)",
+          backgroundImage: "radial-gradient(var(--color-canvas-dot) 1.2px, transparent 1.2px)",
           backgroundSize: "24px 24px",
         }}
       >
