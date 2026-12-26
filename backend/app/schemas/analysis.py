@@ -59,3 +59,10 @@ class OutliersRequest(BaseModel):
     method: Literal["iqr", "zscore"] = "iqr"
     # Mnożnik IQR albo liczba odchyleń standardowych; None: 1,5 dla IQR i 3 dla z-score
     threshold: float | None = Field(default=None, gt=0, le=100)
+
+
+class KMeansRequest(BaseModel):
+    file_id: str
+    columns: list[str] | None = None  # None: wszystkie kolumny liczbowe
+    k: int | None = Field(default=None, ge=2, le=10)  # None: dobór według silhouette
+    standardize: bool = True

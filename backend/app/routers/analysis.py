@@ -6,10 +6,12 @@ from app.schemas.analysis import (
     CorrelationRequest,
     DescriptiveStatsRequest,
     GroupValuesRequest,
+    KMeansRequest,
     LinearRegressionRequest,
     OutliersRequest,
     TTestRequest,
 )
+from app.services.analysis.clustering import kmeans
 from app.services.analysis.correlation import correlations
 from app.services.analysis.descriptive_stats import describe
 from app.services.analysis.hypothesis_tests import chi_square, group_values, t_test
@@ -62,6 +64,13 @@ def detect_outliers(req: OutliersRequest, registry: DatasetRegistry = Depends(ge
     """Wartości odstające metodą IQR lub z-score: granice, liczba i numery wierszy."""
     lf = registry.get_lazy_frame(req.file_id)
     return {"status": "success", **find_outliers(lf, req.columns, req.method, req.threshold)}
+
+
+@router.post("/analysis/kmeans")
+def cluster_kmeans(req: KMeansRequest, registry: DatasetRegistry = Depends(get_registry)):
+    """Klasteryzacja k-średnich: centra klastrów, silhouette i dobór liczby klastrów."""
+    lf = registry.get_lazy_frame(req.file_id)
+    return {"status": "success", **kmeans(lf, req.columns, req.k, req.standardize)}
 
 
 @router.post("/ml/linear_regression")

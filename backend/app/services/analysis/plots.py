@@ -125,3 +125,45 @@ def outlier_share_bars(columns: list[str], percents: list[float]) -> str:
     ax.grid(True, axis="x", **GRID)
     ax.set_axisbelow(True)
     return _to_base64(fig)
+
+
+def cluster_plots(
+    points: np.ndarray,
+    labels: np.ndarray,
+    axis_labels: tuple[str, str],
+    sweep: list[dict],
+    chosen_k: int,
+) -> str:
+    """Punkty pokolorowane klastrami oraz wykresy pomocne w doborze k: łokieć i silhouette."""
+    fig = Figure(figsize=(9, 4.2), layout="constrained")
+    grid = fig.add_gridspec(2, 2, width_ratios=[1.6, 1])
+    scatter = fig.add_subplot(grid[:, 0])
+    for cluster in range(chosen_k):
+        mask = labels == cluster
+        scatter.scatter(
+            points[mask, 0],
+            points[mask, 1],
+            s=12,
+            alpha=0.6,
+            color=COLORS[cluster],
+            label=f"Klaster {cluster + 1}",
+        )
+    scatter.set_xlabel(_short(axis_labels[0]))
+    scatter.set_ylabel(_short(axis_labels[1]))
+    scatter.xaxis.set_major_formatter(_number_axis)
+    scatter.yaxis.set_major_formatter(_number_axis)
+    scatter.grid(True, **GRID)
+    scatter.legend(fontsize=8)
+
+    ks = [row["k"] for row in sweep]
+    for position, key, title in ((0, "inertia", "Metoda łokcia"), (1, "silhouette", "Silhouette")):
+        ax = fig.add_subplot(grid[position, 1])
+        ax.plot(ks, [row[key] for row in sweep], marker="o", markersize=4, color=COLORS[2])
+        ax.axvline(chosen_k, color=COLORS[1], linestyle="--", linewidth=1.5)
+        ax.set_title(title, fontsize=9)
+        ax.set_xticks(ks)
+        ax.tick_params(labelsize=8)
+        ax.yaxis.set_major_formatter(_number_axis)
+        ax.grid(True, **GRID)
+    ax.set_xlabel("Liczba klastrów k", fontsize=8)
+    return _to_base64(fig)

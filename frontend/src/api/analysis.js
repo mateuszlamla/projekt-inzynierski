@@ -38,6 +38,12 @@ export const analysisApi = {
     return res.data;
   },
 
+  // k: null oznacza automatyczny dobór liczby klastrów
+  getKMeans: async (payload) => {
+    const res = await apiClient.post("/analysis/kmeans", payload);
+    return res.data;
+  },
+
   trainLinearRegression: async (payload) => {
     const res = await apiClient.post("/ml/linear_regression", payload);
     return res.data;
