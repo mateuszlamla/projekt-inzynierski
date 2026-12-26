@@ -71,3 +71,34 @@ def test_unknown_file_returns_404(client):
 
 def test_health(client):
     assert client.get("/api/health").json() == {"status": "ok"}
+
+
+def test_upload_options_and_warnings(client):
+    content = "miasto;x\nŁódź;1,5\n".encode("cp1250")
+
+    body = client.post(
+        "/upload-csv",
+        files={"file": ("excel.csv", content, "text/csv")},
+        data={"separator": "semicolon", "encoding": "cp1250"},
+    ).json()
+
+    assert body["file_name"] == "excel.csv"
+    assert body["column_types"] == {"miasto": "String", "x": "Float64"}
+    assert body["warnings"] == []
+
+
+def test_invalid_step_returns_422_and_keeps_preview(client, upload):
+    upload()
+    request = {
+        "file_id": "sprzedaz.csv",
+        "step_type": "filter",
+        "params": {"column": "sprzedaz", "operator": "gt", "value": "abc"},
+    }
+
+    res = client.post("/data/pipeline/add", json=request)
+    view = client.get("/data/view", params={"file_id": "sprzedaz.csv"})
+
+    assert res.status_code == 422
+    assert "sprzedaz" in res.json()["detail"]
+    assert view.status_code == 200
+    assert view.json()["steps"] == []

@@ -7,7 +7,7 @@ from collections.abc import Callable
 
 import polars as pl
 
-from app.exceptions import AppError, DatasetNotFoundError
+from app.exceptions import AppError
 from app.schemas.reports import (
     BarChartSection,
     CorrelationSection,
@@ -69,20 +69,10 @@ def describe_step(step: dict) -> str:
 
 
 def _dataset_summary(registry: DatasetRegistry, file_id: str) -> dict:
-    try:
-        manager = registry.get(file_id)
-    except DatasetNotFoundError:
-        # Po restarcie serwera zostaje tylko plik Parquet, bez historii kroków potoku
-        lf = registry.get_lazy_frame(file_id)
-        return {
-            "file_id": file_id,
-            "rows": lf.select(pl.len()).collect().item(),
-            "columns": len(lf.collect_schema()),
-            "steps": [],
-        }
-
+    manager = registry.get(file_id)
     return {
         "file_id": file_id,
+        "file_name": manager.file_name,
         "rows": manager.rows_count,
         "columns": len(manager.columns),
         "steps": [describe_step(s) for s in manager.pipeline_steps if s.get("enabled", True)],

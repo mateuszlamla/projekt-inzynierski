@@ -359,7 +359,7 @@ export default function ScriptEditorPage() {
           {uploadLoading ? "Wgrywanie..." : "📁 Wgraj CSV"}
           <input
             type="file"
-            accept=".csv"
+            accept=".csv,.json,.ndjson,.jsonl"
             onChange={handleQuickUpload}
             disabled={uploadLoading}
             className="hidden"

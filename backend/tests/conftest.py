@@ -15,10 +15,17 @@ SALES_CSV = (
 ).encode()
 
 
+class NameAsIdRegistry(DatasetRegistry):
+    """W testach API identyfikatorem jest nazwa pliku, żeby żądania były czytelne."""
+
+    def _new_id(self, file_name: str) -> str:
+        return file_name
+
+
 @pytest.fixture
 def registry(tmp_path) -> DatasetRegistry:
     # Każdy test ma własny katalog na pliki Parquet
-    return DatasetRegistry(str(tmp_path / "datasets"))
+    return NameAsIdRegistry(str(tmp_path / "datasets"))
 
 
 @pytest.fixture

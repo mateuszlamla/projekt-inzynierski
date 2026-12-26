@@ -52,7 +52,7 @@ export const useDatasetStore = create((set, get) => ({
         const first = list[0];
         get().setDataset({
           fileId: first.file_id,
-          fileName: first.file_id,
+          fileName: first.file_name,
           columns: first.columns,
           columnTypes: first.column_types,
           rowsCount: first.rows_count,
@@ -75,7 +75,7 @@ export const useDatasetStore = create((set, get) => ({
     if (found) {
       get().setDataset({
         fileId: found.file_id,
-        fileName: found.file_id,
+        fileName: found.file_name,
         columns: found.columns,
         columnTypes: found.column_types,
         rowsCount: found.rows_count,
@@ -93,7 +93,7 @@ export const useDatasetStore = create((set, get) => ({
       const data = await datasetApi.uploadCsv(file);
       set({
         fileId: data.file_id,
-        fileName: file.name,
+        fileName: data.file_name || file.name,
         columns: data.columns || [],
         columnTypes: data.column_types || {},
         rowsCount: data.rows_count || 0,
@@ -145,3 +145,10 @@ export const useDatasetStore = create((set, get) => ({
     }
   },
 }));
+
+/** Nazwa pliku do wyświetlenia; file_id to losowy identyfikator. */
+export function useDatasetName(fileId) {
+  return useDatasetStore(
+    (s) => s.availableDatasets.find((d) => d.file_id === fileId)?.file_name ?? fileId
+  );
+}

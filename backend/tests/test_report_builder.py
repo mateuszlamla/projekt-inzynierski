@@ -51,6 +51,7 @@ def test_dataset_summary_lists_cleaning_steps(loaded):
 
     assert dataset == {
         "file_id": "sprzedaz.csv",
+        "file_name": "sprzedaz.csv",
         "rows": 3,
         "columns": 4,
         "steps": ["Usunięcie wierszy z brakami w kolumnach: sprzedaz"],

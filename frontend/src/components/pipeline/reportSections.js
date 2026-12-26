@@ -133,7 +133,7 @@ export function defaultReportTitle(fileId) {
   return fileId ? `Raport: ${fileId}` : "Raport";
 }
 
-export function buildReportRequest(title, items, nodes) {
+export function buildReportRequest(title, items, nodes, datasetName = (id) => id) {
   const sections = [];
   for (const item of items) {
     if (item.kind === "text") {
@@ -165,7 +165,7 @@ export function buildReportRequest(title, items, nodes) {
   const firstWithData = sections.find((s) => s.request?.file_id);
   const fileId = firstWithData?.request.file_id ?? null;
   return {
-    title: title?.trim() || defaultReportTitle(fileId),
+    title: title?.trim() || defaultReportTitle(fileId && datasetName(fileId)),
     file_id: fileId,
     sections,
   };
