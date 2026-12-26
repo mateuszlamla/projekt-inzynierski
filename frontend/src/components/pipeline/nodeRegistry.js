@@ -1,12 +1,16 @@
 import { BarChartSettings } from "./nodes/BarChartSettings";
+import { ChiSquareSettings } from "./nodes/ChiSquareSettings";
 import { CorrelationSettings } from "./nodes/CorrelationSettings";
 import { CsvUploadSettings } from "./nodes/CsvUploadSettings";
 import { DataViewSettings } from "./nodes/DataViewSettings";
 import { DescriptiveStatsSettings } from "./nodes/DescriptiveStatsSettings";
 import { LineChartSettings } from "./nodes/LineChartSettings";
+import { KMeansSettings } from "./nodes/KMeansSettings";
 import { LinearRegressionSettings } from "./nodes/LinearRegressionSettings";
+import { OutliersSettings } from "./nodes/OutliersSettings";
 import { ReportSettings } from "./nodes/ReportSettings";
 import { TransformSettings } from "./nodes/TransformSettings";
+import { TTestSettings } from "./nodes/TTestSettings";
 
 /**
  * Rejestr węzłów potoku. Dodanie nowego węzła: wpis w NODE_CATEGORIES (paleta)
@@ -121,6 +125,34 @@ export const NODE_CATEGORIES = [
         inputs: 1,
         outputs: 1,
       },
+      {
+        type: "t_test",
+        label: "Test t-Studenta",
+        icon: "Compare",
+        inputs: 1,
+        outputs: 1,
+      },
+      {
+        type: "chi_square",
+        label: "Test chi-kwadrat",
+        icon: "Grid",
+        inputs: 1,
+        outputs: 1,
+      },
+      {
+        type: "outliers",
+        label: "Wartości odstające",
+        icon: "Outlier",
+        inputs: 1,
+        outputs: 1,
+      },
+      {
+        type: "kmeans",
+        label: "K-średnie (klastry)",
+        icon: "Clusters",
+        inputs: 1,
+        outputs: 1,
+      },
     ],
   },
   {
@@ -167,6 +199,10 @@ export const NODE_SETTINGS = {
   table_view: { component: DataViewSettings, wide: true },
   descriptive_stats: { component: DescriptiveStatsSettings, wide: true },
   correlation: { component: CorrelationSettings, wide: true },
+  t_test: { component: TTestSettings, wide: true },
+  chi_square: { component: ChiSquareSettings, wide: true },
+  outliers: { component: OutliersSettings, wide: true },
+  kmeans: { component: KMeansSettings, wide: true },
   linear_regression: { component: LinearRegressionSettings, wide: true },
   report: { component: ReportSettings, wide: true },
 };

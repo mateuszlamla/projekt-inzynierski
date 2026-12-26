@@ -2,12 +2,20 @@ from fastapi import APIRouter, Depends
 
 from app.dependencies import get_registry
 from app.schemas.analysis import (
+    ChiSquareRequest,
     CorrelationRequest,
     DescriptiveStatsRequest,
+    GroupValuesRequest,
+    KMeansRequest,
     LinearRegressionRequest,
+    OutliersRequest,
+    TTestRequest,
 )
+from app.services.analysis.clustering import kmeans
 from app.services.analysis.correlation import correlations
 from app.services.analysis.descriptive_stats import describe
+from app.services.analysis.hypothesis_tests import chi_square, group_values, t_test
+from app.services.analysis.outliers import find_outliers
 from app.services.analysis.regression import linear_regression
 from app.services.datasets.registry import DatasetRegistry
 
@@ -30,6 +38,39 @@ def correlation_matrix(req: CorrelationRequest, registry: DatasetRegistry = Depe
     """Macierz korelacji Pearsona lub Spearmana z wartościami p dla każdej pary kolumn."""
     lf = registry.get_lazy_frame(req.file_id)
     return {"status": "success", **correlations(lf, req.columns, req.method)}
+
+
+@router.post("/analysis/group-values")
+def column_group_values(req: GroupValuesRequest, registry: DatasetRegistry = Depends(get_registry)):
+    """Wartości kolumny grupującej z licznościami, do wyboru grup w teście t."""
+    return {"status": "success", **group_values(registry.get_lazy_frame(req.file_id), req.column)}
+
+
+@router.post("/analysis/t-test")
+def student_t_test(req: TTestRequest, registry: DatasetRegistry = Depends(get_registry)):
+    """Test t-Studenta dla dwóch grup (wersja Welcha) albo dla dwóch pomiarów sparowanych."""
+    return {"status": "success", **t_test(registry.get_lazy_frame(req.file_id), req)}
+
+
+@router.post("/analysis/chi-square")
+def chi_square_test(req: ChiSquareRequest, registry: DatasetRegistry = Depends(get_registry)):
+    """Test chi-kwadrat niezależności dwóch kolumn kategorycznych."""
+    lf = registry.get_lazy_frame(req.file_id)
+    return {"status": "success", **chi_square(lf, req.col_a, req.col_b)}
+
+
+@router.post("/analysis/outliers")
+def detect_outliers(req: OutliersRequest, registry: DatasetRegistry = Depends(get_registry)):
+    """Wartości odstające metodą IQR lub z-score: granice, liczba i numery wierszy."""
+    lf = registry.get_lazy_frame(req.file_id)
+    return {"status": "success", **find_outliers(lf, req.columns, req.method, req.threshold)}
+
+
+@router.post("/analysis/kmeans")
+def cluster_kmeans(req: KMeansRequest, registry: DatasetRegistry = Depends(get_registry)):
+    """Klasteryzacja k-średnich: centra klastrów, silhouette i dobór liczby klastrów."""
+    lf = registry.get_lazy_frame(req.file_id)
+    return {"status": "success", **kmeans(lf, req.columns, req.k, req.standardize)}
 
 
 @router.post("/ml/linear_regression")

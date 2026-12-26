@@ -67,6 +67,7 @@ def descriptive_facts(result: dict) -> dict:
             "liczba_wierszy": result["rows_count"],
             "kolumny_liczbowe": result["numeric"],
             "kolumny_kategoryczne": result["categorical"],
+            "interpretacja": result["interpretation"],
         }
     )
 
