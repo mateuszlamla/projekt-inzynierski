@@ -1,3 +1,4 @@
+import { rowsLabel } from "../../utils/rowsLabel";
 import { NavLink } from "react-router-dom";
 import { useDatasetStore } from "../../store/useDatasetStore";
 import { useThemeStore } from "../../store/useThemeStore";
@@ -123,7 +124,7 @@ export function Navbar() {
           <div className="flex items-center gap-2 text-xs bg-purple-950/70 border border-purple-800 text-purple-200 px-3 py-1 rounded-lg shadow-xs">
             <span className="w-2 h-2 rounded-full bg-purple-400"></span>
             <span className="font-semibold truncate max-w-[150px]">{fileName}</span>
-            <span className="text-[10px] text-purple-300 font-mono">({rowsCount.toLocaleString()} wierszy)</span>
+            <span className="text-[10px] text-purple-300 font-mono">({rowsLabel(rowsCount)})</span>
           </div>
         )}
 

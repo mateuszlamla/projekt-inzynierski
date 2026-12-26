@@ -5,6 +5,7 @@ import { NodePalette } from "../components/pipeline/NodePalette";
 import { NodeSettingsModal } from "../components/pipeline/NodeSettingsModal";
 import { NODE_WIDTH } from "../components/pipeline/nodeRegistry";
 import { PipelineNode } from "../components/pipeline/PipelineNode";
+import { dropOutdatedResults, isOutdated } from "../hooks/useUpstreamDataset";
 import { usePipelineStore } from "../store/usePipelineStore";
 
 export default function PipelinePage() {
@@ -27,6 +28,12 @@ export default function PipelinePage() {
   const activeModalNode = nodes.find((n) => n.id === activeModalNodeId) || null;
 
   const canvasRef = useRef(null);
+
+  // Po zmianie pliku lub połączeń stare wykresy i analizy nie mogą trafić do raportu
+  useEffect(() => {
+    const current = dropOutdatedResults(nodes, edges);
+    if (current !== nodes) usePipelineStore.setState({ nodes: current });
+  }, [nodes, edges]);
 
   useEffect(() => {
     const handleMouseMove = (e) => {
@@ -179,6 +186,7 @@ export default function PipelinePage() {
           <PipelineNode
             key={node.id}
             node={node}
+            outdated={isOutdated(node, nodes, edges)}
             isActive={activeModalNode === node.id}
             onHeaderMouseDown={handleNodeMouseDown}
             onDoubleClick={handleDoubleClick}

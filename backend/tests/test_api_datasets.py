@@ -152,3 +152,11 @@ def test_view_and_profile_survive_nan_and_infinity(client, upload):
 
     assert [row["x"] for row in view.json()["data"]] == [1.5, "nan", "inf"]
     assert profile.status_code == 200
+
+
+def test_view_keeps_huge_integers_exact(client, upload):
+    upload(file_name="id.csv", content=b"id\n9007199254740993\n5\n")
+
+    view = client.get("/data/view", params={"file_id": "id.csv"}).json()
+
+    assert [row["id"] for row in view["data"]] == ["9007199254740993", 5]

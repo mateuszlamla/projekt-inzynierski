@@ -1,3 +1,4 @@
+import { rowsLabel } from "../../utils/rowsLabel";
 import { useDatasetStore } from "../../store/useDatasetStore";
 import { useChartStore } from "../../store/useChartStore";
 
@@ -52,7 +53,7 @@ export function ChartSidebar({
             <option value="">-- Szablon demo --</option>
             {availableDatasets.map((ds) => (
               <option key={ds.file_id} value={ds.file_id}>
-                {ds.file_name} ({ds.rows_count?.toLocaleString()} wierszy)
+                {ds.file_name} ({rowsLabel(ds.rows_count ?? 0)})
               </option>
             ))}
           </select>
@@ -156,7 +157,7 @@ export function ChartSidebar({
       <div className="p-3 border-t border-slate-800 bg-slate-950/40 text-xs text-slate-400 space-y-2">
         {fileId && (
           <div className="text-center text-[11px] text-slate-400">
-            {columns?.length || 0} kolumn • {rowsCount?.toLocaleString()} wierszy
+            {columns?.length || 0} kolumn • {rowsLabel(rowsCount ?? 0)}
           </div>
         )}
         <label className="block text-[11px] text-center font-semibold text-purple-400 cursor-pointer hover:text-purple-300 py-1 px-2 rounded-lg bg-slate-900 border border-slate-800 hover:border-purple-500/40 transition-colors">

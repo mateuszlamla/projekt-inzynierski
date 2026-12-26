@@ -1,3 +1,4 @@
+import { rowsLabel } from "../../../utils/rowsLabel";
 import { useState } from "react";
 import { datasetApi } from "../../../api/datasets";
 import { useDatasetStore } from "../../../store/useDatasetStore";
@@ -26,7 +27,7 @@ export function CsvUploadSettings({ node, updateNodeData }) {
         columns: data.columns,
         columnTypes: data.column_types,
         rowsCount: data.rows_count,
-        status: `Załadowano ${data.rows_count} wierszy`,
+        status: `Załadowano: ${rowsLabel(data.rows_count)}`,
         warnings: data.warnings,
       });
 

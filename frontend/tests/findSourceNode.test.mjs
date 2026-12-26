@@ -1,7 +1,13 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { findInputNodes, findSourceNode, numericColumnsOf } from "../src/hooks/useUpstreamDataset.js";
+import {
+  dropOutdatedResults,
+  findInputNodes,
+  findSourceNode,
+  isOutdated,
+  numericColumnsOf,
+} from "../src/hooks/useUpstreamDataset.js";
 
 const csv = { id: "csv", data: { fileId: "dane.csv", columns: ["a"] } };
 const filter = { id: "filter" };
@@ -50,7 +56,10 @@ test("niezastosowana transformacja nie przepuszcza danych sprzed niej", () => {
     { source: "csv", target: "f" },
     { source: "f", target: "chart" },
   ];
-  assert.equal(findSourceNode("chart", [csv, pending, chart], connections), pending);
+  const found = findSourceNode("chart", [csv, pending, chart], connections);
+  assert.equal(found.id, "f");
+  assert.equal(found.pending, true);
+  assert.equal(found.data.fileId, undefined);
 });
 
 test("wejścia łączenia są w kolejności portów", () => {
@@ -62,4 +71,41 @@ test("wejścia łączenia są w kolejności portów", () => {
   ];
   assert.deepEqual(findInputNodes(join, [csv, other, join], connections), [csv, other]);
   assert.deepEqual(findInputNodes(join, [csv, other, join], []), [null, null]);
+});
+
+test("zmiana pliku albo usunięcie źródła unieważnia cały łańcuch", () => {
+  const source = { id: "s", type: "csv", data: { fileId: "old" } };
+  const first = { id: "f", type: "filter", inputs: 1, data: { fileId: "d1", inputs: ["old"] } };
+  const second = { id: "g", type: "cast", inputs: 1, data: { fileId: "d2", inputs: ["d1"] } };
+  const view = { id: "v", type: "table_view", data: {} };
+  const connections = [
+    { source: "s", target: "f" },
+    { source: "f", target: "g" },
+    { source: "g", target: "v" },
+  ];
+  const fresh = [source, first, second, view];
+  assert.equal(findSourceNode("v", fresh, connections).data.fileId, "d2");
+
+  const replaced = [{ ...source, data: { fileId: "new" } }, first, second, view];
+  for (const nodes of [replaced, [first, second, view]]) {
+    assert.equal(isOutdated(first, nodes, connections), true);
+    assert.equal(isOutdated(second, nodes, connections), true);
+    assert.equal(findSourceNode("v", nodes, connections).data.fileId, undefined);
+  }
+});
+
+test("wyniki policzone ze starego pliku znikają z węzła", () => {
+  const source = { id: "s", type: "csv", data: { fileId: "new" } };
+  const bar = {
+    id: "b",
+    type: "bar_chart",
+    data: { xCol: "a", chartImage: "x", request: { file_id: "old" } },
+  };
+  const connections = [{ source: "s", target: "b" }];
+
+  const [, cleared] = dropOutdatedResults([source, bar], connections);
+  assert.deepEqual(cleared.data, { xCol: "a" });
+
+  const current = [source, { ...bar, data: { request: { file_id: "new" } } }];
+  assert.equal(dropOutdatedResults(current, connections), current);
 });

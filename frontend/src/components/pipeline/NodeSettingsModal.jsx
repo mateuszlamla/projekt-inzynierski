@@ -1,9 +1,12 @@
+import { findSourceNode } from "../../hooks/useUpstreamDataset";
 import { Icons } from "./icons";
 import { NODE_SETTINGS } from "./nodeRegistry";
 
 export function NodeSettingsModal({ node, nodes, edges, updateNodeData, onClose, onDelete }) {
   const settings = NODE_SETTINGS[node.type];
   const SettingsComponent = settings?.component;
+  // Węzeł wejściowy czeka na „Zastosuj”, więc ten nie dostanie danych
+  const source = node.inputs === 1 ? findSourceNode(node.id, nodes, edges) : null;
 
   return (
     <div className="absolute inset-0 bg-slate-900/40 backdrop-blur-sm z-50 flex items-center justify-center p-4">
@@ -39,7 +42,13 @@ export function NodeSettingsModal({ node, nodes, edges, updateNodeData, onClose,
             />
           </div>
 
-          {SettingsComponent && (
+          {source?.pending && (
+            <p className="text-sm text-amber-700 bg-amber-50 border border-amber-200 rounded-lg p-3">
+              Węzeł „{source.label}” nie ma aktualnego wyniku. Otwórz go i kliknij „Zastosuj”.
+            </p>
+          )}
+
+          {!source?.pending && SettingsComponent && (
             <SettingsComponent
               node={node}
               connections={edges}

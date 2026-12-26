@@ -1,7 +1,8 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { pipelineApi } from "../../../api/pipeline";
-import { findInputNodes } from "../../../hooks/useUpstreamDataset";
+import { findInputNodes, isOutdated } from "../../../hooks/useUpstreamDataset";
+import { rowsLabel } from "../../../utils/rowsLabel";
 import { useDatasetStore } from "../../../store/useDatasetStore";
 import { usePipelineStore } from "../../../store/usePipelineStore";
 import { DataTable } from "../../common/DataTable";
@@ -144,12 +145,19 @@ export function TransformSettings({ node, nodes, connections, updateNodeData }) 
   const [preview, setPreview] = useState(false);
   // Po ponownym zastosowaniu file_id się nie zmienia, więc tabelę odświeża licznik
   const [runs, setRuns] = useState(0);
-  const set = (patch) => setParams((current) => ({ ...current, ...patch }));
+  // Zapis od razu w węźle: zamknięcie okna nie gubi niezastosowanych ustawień
+  const set = (patch) => {
+    const next = { ...params, ...patch };
+    setParams(next);
+    updateNodeData(node.id, { params: next, error: null });
+  };
 
   const inputs = findInputNodes(node, nodes, connections);
   const ready = inputs.every((input) => input?.data?.fileId);
   const inputIds = inputs.map((input) => input?.data?.fileId);
-  const stale = ready && node.data?.fileId && String(node.data.inputs) !== String(inputIds);
+  const stale = isOutdated(node, nodes, connections);
+  const changed =
+    node.data?.fileId && JSON.stringify(params) !== JSON.stringify(node.data.appliedParams);
 
   const apply = async () => {
     setBusy(true);
@@ -157,7 +165,13 @@ export function TransformSettings({ node, nodes, connections, updateNodeData }) 
     try {
       const [type, operationParams] = toOperation(node.type, params);
       const result = await pipelineApi.transform(type, operationParams, inputIds, node.data?.fileId);
-      updateNodeData(node.id, { fileId: result.file_id, params, inputs: inputIds, error: null });
+      updateNodeData(node.id, {
+        fileId: result.file_id,
+        params,
+        appliedParams: params,
+        inputs: inputIds,
+        error: null,
+      });
       // Węzły zależne przeliczyły się na serwerze, więc odświeżamy wszystkie
       const datasets = await useDatasetStore.getState().fetchDatasets();
       usePipelineStore.getState().syncDatasets(datasets);
@@ -201,6 +215,11 @@ export function TransformSettings({ node, nodes, connections, updateNodeData }) 
           Wejście węzła się zmieniło. Kliknij „Zastosuj”, żeby przeliczyć.
         </p>
       )}
+      {changed && !stale && (
+        <p className="text-xs text-amber-700 bg-amber-50 rounded-lg p-2">
+          Masz niezastosowane zmiany. Wynik pochodzi z poprzednich ustawień.
+        </p>
+      )}
       <button
         onClick={apply}
         disabled={busy}
@@ -214,10 +233,10 @@ export function TransformSettings({ node, nodes, connections, updateNodeData }) 
           {warning}
         </p>
       ))}
-      {node.data?.fileId && !node.data.error && (
+      {node.data?.fileId && !node.data.error && !stale && (
         <>
           <p className="text-xs text-emerald-700">
-            Wynik: {node.data.rowsCount?.toLocaleString()} wierszy
+            Wynik: {rowsLabel(node.data.rowsCount ?? 0)}
           </p>
           <div className="flex gap-2">
             <button onClick={() => setPreview((open) => !open)} className="text-xs text-slate-700 hover:underline cursor-pointer">

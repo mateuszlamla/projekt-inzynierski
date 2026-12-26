@@ -7,7 +7,13 @@ przeliczyć po zmianie źródła i wygenerować z niego kod.
 import polars as pl
 
 from app.exceptions import InvalidRequestError
-from app.services.datasets.steps import apply_join, apply_step, step_to_code, validate_step
+from app.services.datasets.steps import (
+    apply_join,
+    apply_step,
+    join_suffix,
+    step_to_code,
+    validate_step,
+)
 
 OPERATION_LABELS = {
     "filter": "filtr",
@@ -25,7 +31,9 @@ def build(operation: dict, sources: list[pl.LazyFrame]) -> tuple[pl.LazyFrame, d
     if len(sources) != expected:
         raise InvalidRequestError(f"Ta operacja wymaga liczby wejść: {expected}.")
     if operation["type"] == "join":
-        return apply_join(sources[0], sources[1], operation["params"]), operation
+        result = apply_join(sources[0], sources[1], operation["params"])
+        suffix = join_suffix(sources[0], sources[1], operation["params"])
+        return result, {**operation, "params": {**operation["params"], "suffix": suffix}}
     step = validate_step(sources[0], operation)
     return apply_step(sources[0], step), step
 
@@ -45,7 +53,8 @@ def join_code(params: dict) -> str:
     how = {"outer": "full"}.get(params.get("how", "inner"), params.get("how", "inner"))
     return (
         f"lf = lf.join(right, left_on={params['left_on']!r}, right_on={params['right_on']!r}, "
-        f"how={how!r}, coalesce=True, maintain_order='left')"
+        f"how={how!r}, coalesce=True, maintain_order='left', "
+        f"suffix={params.get('suffix', '_right')!r})"
     )
 
 

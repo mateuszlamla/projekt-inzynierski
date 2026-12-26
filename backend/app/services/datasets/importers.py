@@ -80,7 +80,12 @@ def _is_valid_utf8(path: str) -> bool:
 
 def _to_utf8(path: str, encoding: str | None) -> str:
     """Zwraca ścieżkę pliku w UTF-8; inne kodowanie przepisuje do nowego pliku."""
-    if encoding is None:
+    with open(path, "rb") as f:
+        has_utf16_mark = f.read(2) in (codecs.BOM_UTF16_LE, codecs.BOM_UTF16_BE)
+    if has_utf16_mark:
+        # Excel „Tekst Unicode”: znacznik jest jednoznaczny, więc wygrywa z wyborem
+        encoding = "utf-16"
+    elif encoding is None:
         encoding = "utf-8" if _is_valid_utf8(path) else "cp1250"
     elif encoding == "utf-8" and not _is_valid_utf8(path):
         raise InvalidRequestError("Plik nie jest w UTF-8. Wybierz kodowanie Windows-1250.")
