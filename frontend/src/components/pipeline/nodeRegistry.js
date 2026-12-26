@@ -1,4 +1,5 @@
 import { BarChartSettings } from "./nodes/BarChartSettings";
+import { ChiSquareSettings } from "./nodes/ChiSquareSettings";
 import { CorrelationSettings } from "./nodes/CorrelationSettings";
 import { CsvUploadSettings } from "./nodes/CsvUploadSettings";
 import { DataViewSettings } from "./nodes/DataViewSettings";
@@ -7,6 +8,7 @@ import { FilterSettings } from "./nodes/FilterSettings";
 import { LineChartSettings } from "./nodes/LineChartSettings";
 import { LinearRegressionSettings } from "./nodes/LinearRegressionSettings";
 import { ReportSettings } from "./nodes/ReportSettings";
+import { TTestSettings } from "./nodes/TTestSettings";
 
 /**
  * Rejestr węzłów potoku. Dodanie nowego węzła: wpis w NODE_CATEGORIES (paleta)
@@ -107,6 +109,20 @@ export const NODE_CATEGORIES = [
         inputs: 1,
         outputs: 1,
       },
+      {
+        type: "t_test",
+        label: "Test t-Studenta",
+        icon: "Compare",
+        inputs: 1,
+        outputs: 1,
+      },
+      {
+        type: "chi_square",
+        label: "Test chi-kwadrat",
+        icon: "Grid",
+        inputs: 1,
+        outputs: 1,
+      },
     ],
   },
   {
@@ -149,6 +165,8 @@ export const NODE_SETTINGS = {
   table_view: { component: DataViewSettings, wide: true },
   descriptive_stats: { component: DescriptiveStatsSettings, wide: true },
   correlation: { component: CorrelationSettings, wide: true },
+  t_test: { component: TTestSettings, wide: true },
+  chi_square: { component: ChiSquareSettings, wide: true },
   linear_regression: { component: LinearRegressionSettings, wide: true },
   report: { component: ReportSettings, wide: true },
 };

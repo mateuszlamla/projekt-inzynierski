@@ -10,16 +10,19 @@ import polars as pl
 from app.exceptions import AppError, DatasetNotFoundError
 from app.schemas.reports import (
     BarChartSection,
+    ChiSquareSection,
     CorrelationSection,
     DescriptiveSection,
     LineChartSection,
     RegressionSection,
     ReportRequest,
     TextSection,
+    TTestSection,
 )
 from app.services.ai.base import ResultDescriber
 from app.services.analysis.correlation import METHODS, correlations
 from app.services.analysis.descriptive_stats import describe
+from app.services.analysis.hypothesis_tests import chi_square, t_test
 from app.services.analysis.regression import linear_regression
 from app.services.charts.aggregation import AGGREGATION_LABELS
 from app.services.charts.bar_chart import build_bar_chart
@@ -41,6 +44,8 @@ FALLBACK_HEADINGS = {
     "descriptive": "Statystyki opisowe",
     "regression": "Regresja liniowa",
     "correlation": "Korelacje",
+    "t_test": "Test t-Studenta",
+    "chi_square": "Test chi-kwadrat",
 }
 
 
@@ -170,6 +175,22 @@ def _correlation(section: CorrelationSection, registry: DatasetRegistry) -> dict
     return _analysis(section.heading or f"Korelacje {METHODS[req.method]}", result)
 
 
+def _t_test(section: TTestSection, registry: DatasetRegistry) -> dict:
+    req = section.request
+    result = t_test(registry.get_lazy_frame(req.file_id), req)
+    if req.variant == "paired":
+        subject = f"{req.col_a} i {req.col_b}"
+    else:
+        subject = f"{req.value_col} według {req.group_col}"
+    return _analysis(section.heading or f"Test t-Studenta: {subject}", result)
+
+
+def _chi_square(section: ChiSquareSection, registry: DatasetRegistry) -> dict:
+    req = section.request
+    result = chi_square(registry.get_lazy_frame(req.file_id), req.col_a, req.col_b)
+    return _analysis(section.heading or f"Test chi-kwadrat: {req.col_a} i {req.col_b}", result)
+
+
 SECTION_BUILDERS: dict[str, Callable[..., dict]] = {
     "text": _text,
     "bar_chart": _bar_chart,
@@ -177,6 +198,8 @@ SECTION_BUILDERS: dict[str, Callable[..., dict]] = {
     "descriptive": _descriptive,
     "regression": _regression,
     "correlation": _correlation,
+    "t_test": _t_test,
+    "chi_square": _chi_square,
 }
 
 
