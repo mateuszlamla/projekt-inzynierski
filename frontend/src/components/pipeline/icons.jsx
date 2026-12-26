@@ -121,6 +121,22 @@ export const Icons = {
       <path d="M8 20c5 0 4-13 7-13s2 13 7 13"></path>
     </svg>
   ),
+  // Skupisko punktów i jeden daleko od reszty
+  Outlier: () => (
+    <svg
+      width="18"
+      height="18"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+    >
+      <circle cx="6" cy="18" r="2"></circle>
+      <circle cx="11" cy="14" r="2"></circle>
+      <circle cx="5" cy="12" r="2"></circle>
+      <circle cx="19" cy="5" r="2.5"></circle>
+    </svg>
+  ),
   Report: () => (
     <svg
       width="18"

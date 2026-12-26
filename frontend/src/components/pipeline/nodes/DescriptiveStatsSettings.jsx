@@ -118,6 +118,10 @@ export function DescriptiveStatsSettings({
             </span>
           </div>
 
+          <p className="p-3 bg-teal-50 border border-teal-200 rounded-lg text-sm text-teal-900">
+            {statsResult.interpretation}
+          </p>
+
           {statsResult.numeric.length > 0 && (
             <div className="space-y-2">
               <h5 className="text-sm font-semibold text-slate-700">

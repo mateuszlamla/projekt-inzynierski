@@ -7,6 +7,7 @@ import { DescriptiveStatsSettings } from "./nodes/DescriptiveStatsSettings";
 import { FilterSettings } from "./nodes/FilterSettings";
 import { LineChartSettings } from "./nodes/LineChartSettings";
 import { LinearRegressionSettings } from "./nodes/LinearRegressionSettings";
+import { OutliersSettings } from "./nodes/OutliersSettings";
 import { ReportSettings } from "./nodes/ReportSettings";
 import { TTestSettings } from "./nodes/TTestSettings";
 
@@ -123,6 +124,13 @@ export const NODE_CATEGORIES = [
         inputs: 1,
         outputs: 1,
       },
+      {
+        type: "outliers",
+        label: "Wartości odstające",
+        icon: "Outlier",
+        inputs: 1,
+        outputs: 1,
+      },
     ],
   },
   {
@@ -167,6 +175,7 @@ export const NODE_SETTINGS = {
   correlation: { component: CorrelationSettings, wide: true },
   t_test: { component: TTestSettings, wide: true },
   chi_square: { component: ChiSquareSettings, wide: true },
+  outliers: { component: OutliersSettings, wide: true },
   linear_regression: { component: LinearRegressionSettings, wide: true },
   report: { component: ReportSettings, wide: true },
 };

@@ -7,6 +7,7 @@ from app.schemas.analysis import (
     CorrelationRequest,
     DescriptiveStatsRequest,
     LinearRegressionRequest,
+    OutliersRequest,
     TTestRequest,
 )
 from app.schemas.charts import BarChartRequest, LineChartRequest
@@ -83,6 +84,11 @@ class ChiSquareSection(ResultSection):
     request: ChiSquareRequest
 
 
+class OutliersSection(ResultSection):
+    type: Literal["outliers"]
+    request: OutliersRequest
+
+
 ReportSection = Annotated[
     TextSection
     | BarChartSection
@@ -91,7 +97,8 @@ ReportSection = Annotated[
     | RegressionSection
     | CorrelationSection
     | TTestSection
-    | ChiSquareSection,
+    | ChiSquareSection
+    | OutliersSection,
     Field(discriminator="type"),
 ]
 
@@ -103,7 +110,8 @@ ResultReportSection = Annotated[
     | RegressionSection
     | CorrelationSection
     | TTestSection
-    | ChiSquareSection,
+    | ChiSquareSection
+    | OutliersSection,
     Field(discriminator="type"),
 ]
 

@@ -128,6 +128,26 @@ class TestDescriptiveStats(unittest.TestCase):
         # allow_nan=False wyłapie każdy NaN lub inf, który przeszedłby do odpowiedzi API
         json.dumps(describe(self.lf), allow_nan=False)
 
+    def test_interpretation_reports_missing_and_skew(self):
+        lf = pl.DataFrame(
+            {"a": [1, 1, 1, 1, 100], "b": [1, 2, 3, 4, None], "c": [1, 2, 3, 4, 5]}
+        ).lazy()
+
+        text = describe(lf)["interpretation"]
+
+        self.assertIn("w 1 z 3 opisanych kolumn, najwięcej w kolumnie b (20% wierszy)", text)
+        self.assertIn("kolumna a: średnia (20,8) jest większa od mediany (1)", text)
+
+    def test_interpretation_without_missing_and_skew(self):
+        text = describe(pl.DataFrame({"c": [1, 2, 3]}).lazy())["interpretation"]
+
+        self.assertEqual(text, "Opisane kolumny nie mają braków danych.")
+
+    def test_interpretation_of_empty_dataset(self):
+        lf = pl.DataFrame({"c": []}, schema={"c": pl.Int64}).lazy()
+
+        self.assertEqual(describe(lf)["interpretation"], "Brak danych do opisania.")
+
 
 if __name__ == "__main__":
     unittest.main()

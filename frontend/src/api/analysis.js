@@ -32,6 +32,12 @@ export const analysisApi = {
     return res.data;
   },
 
+  // method: "iqr" | "zscore"; threshold: wielokrotność IQR albo liczba odchyleń standardowych
+  getOutliers: async (payload) => {
+    const res = await apiClient.post("/analysis/outliers", payload);
+    return res.data;
+  },
+
   trainLinearRegression: async (payload) => {
     const res = await apiClient.post("/ml/linear_regression", payload);
     return res.data;

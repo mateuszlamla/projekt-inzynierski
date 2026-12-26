@@ -7,11 +7,13 @@ from app.schemas.analysis import (
     DescriptiveStatsRequest,
     GroupValuesRequest,
     LinearRegressionRequest,
+    OutliersRequest,
     TTestRequest,
 )
 from app.services.analysis.correlation import correlations
 from app.services.analysis.descriptive_stats import describe
 from app.services.analysis.hypothesis_tests import chi_square, group_values, t_test
+from app.services.analysis.outliers import find_outliers
 from app.services.analysis.regression import linear_regression
 from app.services.datasets.registry import DatasetRegistry
 
@@ -53,6 +55,13 @@ def chi_square_test(req: ChiSquareRequest, registry: DatasetRegistry = Depends(g
     """Test chi-kwadrat niezależności dwóch kolumn kategorycznych."""
     lf = registry.get_lazy_frame(req.file_id)
     return {"status": "success", **chi_square(lf, req.col_a, req.col_b)}
+
+
+@router.post("/analysis/outliers")
+def detect_outliers(req: OutliersRequest, registry: DatasetRegistry = Depends(get_registry)):
+    """Wartości odstające metodą IQR lub z-score: granice, liczba i numery wierszy."""
+    lf = registry.get_lazy_frame(req.file_id)
+    return {"status": "success", **find_outliers(lf, req.columns, req.method, req.threshold)}
 
 
 @router.post("/ml/linear_regression")

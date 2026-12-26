@@ -51,3 +51,11 @@ class ChiSquareRequest(BaseModel):
     file_id: str
     col_a: str
     col_b: str
+
+
+class OutliersRequest(BaseModel):
+    file_id: str
+    columns: list[str] | None = None  # None: wszystkie kolumny liczbowe
+    method: Literal["iqr", "zscore"] = "iqr"
+    # Mnożnik IQR albo liczba odchyleń standardowych; None: 1,5 dla IQR i 3 dla z-score
+    threshold: float | None = Field(default=None, gt=0, le=100)
