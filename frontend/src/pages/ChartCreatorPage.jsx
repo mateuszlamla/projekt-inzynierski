@@ -374,7 +374,7 @@ export default function ChartCreatorPage() {
   };
 
   return (
-    <div className="flex h-full w-full bg-slate-100 font-sans overflow-hidden">
+    <div className="flex h-full w-full bg-page font-sans overflow-hidden">
       <ChartSidebar
         activeColumns={activeColumns}
         effX={effX}

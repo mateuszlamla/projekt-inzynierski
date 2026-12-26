@@ -120,14 +120,14 @@ export function SandboxOutputPreview({ isRunning, result }) {
             <img
               src={`data:image/png;base64,${chartData.image_base64}`}
               alt={`Wykres ${activeItem.name}`}
-              className="max-h-full max-w-full object-contain rounded-lg bg-white p-2 shadow"
+              className="max-h-full max-w-full object-contain rounded-lg bg-paper p-2 shadow"
             />
           ) : chartData.format === "html" ? (
             <iframe
               title={`Podgląd ${activeItem.name}`}
               srcDoc={chartData.html}
               sandbox="allow-scripts"
-              className="w-full h-full border-0 rounded-lg bg-white"
+              className="w-full h-full border-0 rounded-lg bg-paper"
             />
           ) : (
             <div className="w-full h-full bg-white rounded-lg p-2 overflow-hidden">

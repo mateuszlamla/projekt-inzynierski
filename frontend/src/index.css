@@ -1,1 +1,19 @@
-@import "tailwindcss";
+/* theme(static): themeColors.js używa zmiennych palety, których Tailwind sam by nie wykrył */
+@import "tailwindcss" theme(static);
+@plugin "./styles/themeColors.js";
+
+@theme {
+  /* Tło strony pod kartami i panelami */
+  --color-page: light-dark(var(--color-slate-100), var(--color-slate-950));
+  /* Zawsze białe tło obrazów i dokumentów, które same nie znają motywu */
+  --color-paper: #ffffff;
+  --color-canvas-dot: light-dark(var(--color-slate-300), var(--color-slate-800));
+}
+
+:root {
+  color-scheme: light;
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+}

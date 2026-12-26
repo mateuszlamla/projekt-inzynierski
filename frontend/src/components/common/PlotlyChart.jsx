@@ -1,5 +1,6 @@
 import { useEffect, useRef } from "react";
 import Plotly from "plotly.js-dist-min";
+import { useThemeStore } from "../../store/useThemeStore";
 
 const BASE_CONFIG = {
   responsive: true,
@@ -20,18 +21,12 @@ const BASE_CONFIG = {
   },
 };
 
-const BASE_FONT = {
-  family:
-    "system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif",
-  size: 12,
-  color: "#475569",
-};
+const FONT_FAMILY =
+  "system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif";
 
-const BASE_AXIS = {
-  gridcolor: "#e2e8f0",
-  linecolor: "#cbd5e1",
-  zerolinecolor: "#cbd5e1",
-  tickfont: { size: 11, color: "#64748b" },
+const BASE_COLORS = {
+  light: { text: "#475569", grid: "#e2e8f0", line: "#cbd5e1", tick: "#64748b" },
+  dark: { text: "#cbd5e1", grid: "#334155", line: "#475569", tick: "#94a3b8" },
 };
 
 export function PlotlyChart({
@@ -46,6 +41,7 @@ export function PlotlyChart({
   isLoading = false,
 }) {
   const containerRef = useRef(null);
+  const appTheme = useThemeStore((s) => s.theme);
   const handlersRef = useRef({ onClick, onSelected, onHover });
 
   useEffect(() => {
@@ -58,15 +54,23 @@ export function PlotlyChart({
     if (!elem) return;
 
     const clonedData = data ? JSON.parse(JSON.stringify(data)) : [];
+    // Wykres z własnym tłem nie zależy od motywu aplikacji, przezroczysty musi być na nim czytelny
+    const colors = BASE_COLORS[layout?.paper_bgcolor ? "light" : appTheme];
+    const baseAxis = {
+      gridcolor: colors.grid,
+      linecolor: colors.line,
+      zerolinecolor: colors.line,
+      tickfont: { size: 11, color: colors.tick },
+    };
     const mergedLayout = {
       autosize: true,
       margin: { l: 50, r: 30, t: 50, b: 50 },
       paper_bgcolor: "transparent",
       plot_bgcolor: "transparent",
-      font: BASE_FONT,
+      font: { family: FONT_FAMILY, size: 12, color: colors.text },
       ...layout,
-      xaxis: { ...BASE_AXIS, ...layout?.xaxis },
-      yaxis: { ...BASE_AXIS, ...layout?.yaxis },
+      xaxis: { ...baseAxis, ...layout?.xaxis },
+      yaxis: { ...baseAxis, ...layout?.yaxis },
     };
     const mergedConfig = { ...BASE_CONFIG, ...config };
 
@@ -79,7 +83,7 @@ export function PlotlyChart({
       elem.on?.("plotly_selected", (e) => handlersRef.current.onSelected?.(e));
       elem.on?.("plotly_hover", (e) => handlersRef.current.onHover?.(e));
     });
-  }, [data, layout, config]);
+  }, [data, layout, config, appTheme]);
 
   // Safe ResizeObserver + cleanup only on unmount
   useEffect(() => {
