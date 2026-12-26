@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { analysisApi } from "../../../api/analysis";
 import { useUpstreamDataset } from "../../../hooks/useUpstreamDataset";
+import { AnalysisResult } from "./AnalysisResult";
 
 export function LinearRegressionSettings({
   node,
@@ -8,7 +9,7 @@ export function LinearRegressionSettings({
   nodes,
   updateNodeData,
 }) {
-  const { sourceNode: inputNode, fileId, columns } = useUpstreamDataset(
+  const { sourceNode: inputNode, fileId, columns, numericColumns } = useUpstreamDataset(
     node,
     nodes,
     connections,
@@ -97,7 +98,7 @@ export function LinearRegressionSettings({
               className="w-full px-3 py-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-yellow-500 bg-white"
             >
               <option value="">Wybierz kolumnę X...</option>
-              {columns.map((col) => (
+              {numericColumns.map((col) => (
                 <option key={col} value={col}>
                   {col}
                 </option>
@@ -119,7 +120,7 @@ export function LinearRegressionSettings({
               className="w-full px-3 py-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-yellow-500 bg-white"
             >
               <option value="">Wybierz kolumnę Y...</option>
-              {columns.map((col) => (
+              {numericColumns.map((col) => (
                 <option key={col} value={col}>
                   {col}
                 </option>
@@ -164,7 +165,7 @@ export function LinearRegressionSettings({
                 Trenowanie modelu...
               </>
             ) : (
-              "Wytrenuj model (Scikit-Learn)"
+              "Wytrenuj model"
             )}
           </button>
         </div>
@@ -172,60 +173,11 @@ export function LinearRegressionSettings({
 
       {/* Wyniki i ewaluacja modelu */}
       {modelResult && (
-        <div className="mt-3 space-y-3 bg-white p-4 border border-slate-200 rounded-xl shadow-sm">
-          <div className="flex items-center justify-between pb-2 border-b border-slate-100">
-            <h4 className="text-xs font-bold uppercase tracking-wider text-slate-500">
-              Wyniki dopasowania
-            </h4>
-            <span
-              className={`text-xs px-2 py-0.5 rounded-full font-semibold ${modelResult.r2_score >= 0.7
-                  ? "bg-green-100 text-green-700"
-                  : modelResult.r2_score >= 0.4
-                    ? "bg-yellow-100 text-yellow-800"
-                    : "bg-red-100 text-red-700"
-                }`}
-            >
-              R² = {modelResult.r2_score.toFixed(3)}
-            </span>
-          </div>
-
-          <div className="grid grid-cols-2 gap-2 text-xs">
-            <div className="bg-slate-50 p-2.5 rounded-lg border border-slate-100">
-              <span className="text-slate-400 block mb-0.5">Współczynnik (a):</span>
-              <span className="font-semibold text-slate-700 font-mono">
-                {modelResult.slope.toFixed(4)}
-              </span>
-            </div>
-            <div className="bg-slate-50 p-2.5 rounded-lg border border-slate-100">
-              <span className="text-slate-400 block mb-0.5">Wyraz wolny (b):</span>
-              <span className="font-semibold text-slate-700 font-mono">
-                {modelResult.intercept.toFixed(4)}
-              </span>
-            </div>
-          </div>
-
-          <div className="p-2.5 bg-yellow-50/70 border border-yellow-200 rounded-lg text-xs">
-            <span className="text-yellow-800 font-semibold block mb-0.5">
-              Równanie regresji:
-            </span>
-            <code className="text-slate-800 font-mono font-medium block overflow-x-auto">
-              {modelResult.formula}
-            </code>
-          </div>
-
-          {/* Wykres */}
-          {modelResult.image && (
-            <div className="border border-slate-200 rounded-lg overflow-hidden flex justify-center bg-slate-50 p-1">
-              <img
-                src={`data:image/png;base64,${modelResult.image}`}
-                alt="Wykres regresji liniowej"
-                className="max-w-full h-auto rounded"
-              />
-            </div>
-          )}
+        <div className="space-y-3">
+          <AnalysisResult title="Regresja liniowa" result={modelResult} />
 
           {/* Interaktywny symulator predykcji */}
-          <div className="p-3 bg-slate-900 text-slate-100 rounded-lg space-y-2 mt-2">
+          <div className="p-3 bg-slate-900 text-slate-100 rounded-lg space-y-2">
             <span className="text-xs font-semibold text-yellow-400 flex items-center gap-1">
               ⚡ Szybka predykcja live
             </span>

@@ -26,8 +26,8 @@ ALPHA = 0.05
 
 def load_library(module: str) -> ModuleType:
     """
-    Import przy pierwszym użyciu: na części maszyn z Windowsem AppLocker/WDAC blokuje SciPy,
-    a reszta API powinna tam działać także poza Dockerem.
+    Import przy pierwszym użyciu: na części maszyn z Windowsem AppLocker/WDAC blokuje SciPy
+    i statsmodels, a reszta API powinna tam działać także poza Dockerem.
     """
     try:
         return importlib.import_module(module)
@@ -79,6 +79,23 @@ def p_text(p: float) -> str:
     """Zapis w zdaniu: 'p < 0,001' albo 'p = 0,032'."""
     text = format_p(p)
     return f"p {text}" if text.startswith("<") else f"p = {text}"
+
+
+def format_precise(value: float | None) -> str:
+    """
+    Jak format_number, ale małe liczby zachowują trzy cyfry znaczące: 0,000412 zamiast 0.
+    Potrzebne np. dla nachylenia, gdy kolumny mają bardzo różne skale.
+    """
+    if value is None or value == 0 or abs(value) >= 0.1:
+        return format_number(value)
+    decimals = 2 - math.floor(math.log10(abs(value)))
+    return format_number(value, min(decimals, 12))
+
+
+def format_interval(low: float | None, high: float | None) -> str:
+    if low is None or high is None:
+        return MISSING
+    return f"od {format_precise(low)} do {format_precise(high)}"
 
 
 def metric(label: str, value: Any) -> dict[str, str]:

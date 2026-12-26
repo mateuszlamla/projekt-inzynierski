@@ -25,12 +25,10 @@ from app.services.charts.aggregation import AGGREGATION_LABELS
 from app.services.charts.bar_chart import build_bar_chart
 from app.services.charts.line_chart import build_line_chart
 from app.services.datasets.registry import DatasetRegistry
-from app.services.formatting import format_number
 from app.services.reports.facts import (
     analysis_facts,
     chart_facts,
     descriptive_facts,
-    regression_facts,
 )
 
 FILTER_OPERATORS = {"eq": "=", "gt": ">", "lt": "<"}
@@ -147,26 +145,6 @@ def _descriptive(section: DescriptiveSection, registry: DatasetRegistry) -> dict
     }
 
 
-def _regression(section: RegressionSection, registry: DatasetRegistry) -> dict:
-    req = section.request
-    result = linear_regression(registry.get_lazy_frame(req.file_id), req.x_col, req.y_col)
-    slope, intercept = result["slope"], result["intercept"]
-    # Wyraz wolny bliski zera po zaokrągleniu zapisujemy jako "+ 0", a nie "− 0"
-    intercept_text = format_number(abs(intercept))
-    sign = "−" if intercept < 0 and intercept_text != "0" else "+"
-    return {
-        "kind": "regression",
-        "heading": section.heading or f"Regresja liniowa: {req.y_col} względem {req.x_col}",
-        "formula": (f"{req.y_col} = {format_number(slope)} · {req.x_col} {sign} {intercept_text}"),
-        "r2": result["r2_score"],
-        "slope": slope,
-        "intercept": intercept,
-        "samples": result["samples_count"],
-        "image": result["image"],
-        "facts": regression_facts(req.x_col, req.y_col, result),
-    }
-
-
 def _analysis(heading: str, result: dict) -> dict:
     """Sekcja analizy w postaci opisanej w services/analysis/common.py."""
     return {
@@ -177,6 +155,13 @@ def _analysis(heading: str, result: dict) -> dict:
         },
         "facts": analysis_facts(result),
     }
+
+
+def _regression(section: RegressionSection, registry: DatasetRegistry) -> dict:
+    req = section.request
+    result = linear_regression(registry.get_lazy_frame(req.file_id), req.x_col, req.y_col)
+    heading = section.heading or f"Regresja liniowa: {req.y_col} względem {req.x_col}"
+    return _analysis(heading, result)
 
 
 def _correlation(section: CorrelationSection, registry: DatasetRegistry) -> dict:

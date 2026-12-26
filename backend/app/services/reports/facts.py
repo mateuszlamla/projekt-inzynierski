@@ -71,19 +71,6 @@ def descriptive_facts(result: dict) -> dict:
     )
 
 
-def regression_facts(x_col: str, y_col: str, result: dict) -> dict:
-    return polish_numbers(
-        {
-            "zmienna_objasniajaca": x_col,
-            "zmienna_objasniana": y_col,
-            "wspolczynnik_kierunkowy": result["slope"],
-            "wyraz_wolny": result["intercept"],
-            "r2": result["r2_score"],
-            "liczba_obserwacji": result["samples_count"],
-        }
-    )
-
-
 def analysis_facts(result: dict) -> dict:
     """Metryki, tabele i interpretacja analizy; wartości są już sformatowane po polsku."""
     return {
