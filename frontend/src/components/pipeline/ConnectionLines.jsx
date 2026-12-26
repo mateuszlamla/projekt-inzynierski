@@ -4,11 +4,8 @@ function getPortPosition(nodes, nodeId, isInput, portIndex = 0) {
   const node = nodes.find((n) => n.id === nodeId);
   if (!node) return { x: 0, y: 0 };
 
-  const portOffset = isInput
-    ? (node.inputs ?? node.Inputs) === 1
-      ? 40
-      : 25 + portIndex * 30
-    : 40;
+  // Środki portów liczone od góry węzła: nagłówek i procent wysokości treści
+  const portOffset = isInput && node.inputs === 2 ? 50 + portIndex * 27 : 63;
 
   return {
     x: isInput ? node.x : node.x + NODE_WIDTH,
@@ -21,7 +18,7 @@ export function ConnectionLines({ nodes, edges, connecting, mousePos, onEdgeClic
     <svg className="absolute inset-0 w-full h-full pointer-events-none z-0">
       {edges.map((edge) => {
         const start = getPortPosition(nodes, edge.source, false);
-        const end = getPortPosition(nodes, edge.target, true);
+        const end = getPortPosition(nodes, edge.target, true, edge.targetPort ?? 0);
         const d = `M ${start.x} ${start.y} C ${start.x + 50} ${start.y}, ${end.x - 50} ${end.y}, ${end.x} ${end.y}`;
 
         return (

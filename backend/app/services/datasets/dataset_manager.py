@@ -16,13 +16,21 @@ from app.services.datasets.importers import (
 )
 from app.services.datasets.steps import apply_step, validate_step
 
+# Większe liczby całkowite przeglądarka zaokrągliłaby przy odczycie JSON
+MAX_SAFE_INTEGER = 2**53 - 1
 
-def _json_safe(row: dict) -> dict:
-    """NaN i nieskończoność nie istnieją w JSON, więc idą jako tekst."""
-    return {
-        key: str(value) if isinstance(value, float) and not math.isfinite(value) else value
-        for key, value in row.items()
-    }
+
+def _json_safe(value):
+    """NaN, nieskończoność i bardzo duże liczby całkowite idą jako tekst."""
+    if isinstance(value, dict):
+        return {key: _json_safe(item) for key, item in value.items()}
+    if isinstance(value, list):
+        return [_json_safe(item) for item in value]
+    if isinstance(value, float) and not math.isfinite(value):
+        return str(value)
+    if isinstance(value, int) and abs(value) > MAX_SAFE_INTEGER:
+        return str(value)
+    return value
 
 
 class DatasetManager:

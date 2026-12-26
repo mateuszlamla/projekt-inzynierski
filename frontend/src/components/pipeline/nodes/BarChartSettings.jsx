@@ -151,7 +151,7 @@ export function BarChartSettings({ node, connections, nodes, updateNodeData }) {
 
       {!fileId ? (
         <div className="p-4 bg-red-50 text-red-700 rounded-xl border border-red-200 text-sm flex flex-col gap-1">
-          <strong className="font-semibold">Brak połączenia ze źródłem danych!</strong>
+          <strong className="font-semibold">Brak danych ze źródła!</strong>
           <span className="text-slate-600">
             Przeciągnij przewód z portu wyjściowego węzła <strong>Import CSV</strong> do portu wejściowego tego wykresu.
           </span>

@@ -183,3 +183,70 @@ def test_generated_join_code_gives_the_same_result(registry, people):
 
     assert generated["root_id"] is None
     assert scope["result"].to_dicts() == rows(registry, joined)
+
+
+def code_result(registry, manager):
+    generated = registry.code_for(manager.file_id)
+    scope = {"pl": pl}
+    if generated["root_id"]:
+        scope["lf"] = registry.get_lazy_frame(generated["root_id"])
+    exec(generated["code"], scope)
+    return scope["result"].to_dicts()
+
+
+def test_contains_is_plain_text_not_regex(registry):
+    source = registry.load("t.csv", b"n\nB.x\nBax\n(a)\n")
+
+    dot = run(registry, source, "filter", column="n", operator="contains", value="B.x")
+    bracket = run(registry, source, "filter", column="n", operator="contains", value="(")
+
+    assert rows(registry, dot) == [{"n": "B.x"}] == code_result(registry, dot)
+    assert rows(registry, bracket) == [{"n": "(a)"}]
+
+
+def test_text_column_casts_to_boolean(registry):
+    source = registry.load("t.csv", "f\nTak\n nie \nmoże\n".encode())
+
+    result = run(registry, source, "cast", column="f", target_type="Boolean")
+
+    assert [row["f"] for row in rows(registry, result)] == [True, False, None]
+    assert result.warnings
+    assert code_result(registry, result) == rows(registry, result)
+
+
+def test_second_join_gets_a_free_column_name(registry, people):
+    other = registry.load("inne.csv", b"id,miasto\n1,A\n")
+    operation = {"type": "join", "params": {"left_on": "id", "right_on": "id"}}
+
+    first = registry.transform(operation, [people.file_id, other.file_id])
+    second = registry.transform(operation, [first.file_id, other.file_id])
+
+    assert list(second.columns) == ["id", "miasto", "wiek", "miasto_right", "miasto_right2"]
+    assert code_result(registry, second) == rows(registry, second)
+
+
+def test_list_with_commas_and_nan_code(registry, people):
+    listed = run(registry, people, "filter", column="id", operator="in", value="1,2")
+    assert listed.rows_count == 2
+
+    numbers = registry.load("x.csv", b"x\n1.5\nNaN\n2\n")
+    nan = run(registry, numbers, "filter", column="x", operator="eq", value="nan")
+    assert nan.rows_count == 1
+    assert len(code_result(registry, nan)) == 1
+    assert run(registry, numbers, "filter", column="x", operator="in", value="2").rows_count == 1
+
+    with pytest.raises(InvalidRequestError, match="całkowite"):
+        run(registry, people, "filter", column="id", operator="in", value="1.5")
+
+
+def test_filtering_nested_column_is_explained(registry):
+    source = registry.load("n.json", b'[{"l":[1]},{"l":[2]}]')
+
+    with pytest.raises(InvalidRequestError, match="listy lub obiekty"):
+        run(registry, source, "filter", column="l", operator="eq", value="1")
+
+
+def test_utf16_csv_is_decoded(registry):
+    source = registry.load("u.csv", "imię\tkwota\nŁucja\t5\n".encode("utf-16"))
+
+    assert rows(registry, source) == [{"imię": "Łucja", "kwota": 5}]

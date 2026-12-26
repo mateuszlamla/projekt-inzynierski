@@ -85,7 +85,7 @@ def apply_filters(
         elif op in ["lte", "<="]:
             lf = lf.filter(col_expr <= val)
         elif op in ["contains", "like"]:
-            lf = lf.filter(col_expr.cast(pl.String).str.contains(str(val)))
+            lf = lf.filter(col_expr.cast(pl.String).str.contains(str(val), literal=True))
         elif op == "in":
             val_list = val if isinstance(val, (list, tuple, set)) else [val]
             if dtype.is_numeric():

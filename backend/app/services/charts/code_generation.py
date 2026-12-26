@@ -110,7 +110,8 @@ def _filter_to_polars_line(flt: ChartFilter) -> str | None:
     if op in op_map:
         return f"lf = lf.filter(pl.col({col!r}) {op_map[op]} {val!r})"
     if op in ("contains", "like"):
-        return f"lf = lf.filter(pl.col({col!r}).cast(pl.String).str.contains({str(val)!r}))"
+        text = f"pl.col({col!r}).cast(pl.String)"
+        return f"lf = lf.filter({text}.str.contains({str(val)!r}, literal=True))"
     if op == "in":
         items = val if isinstance(val, list) else [val]
         return f"lf = lf.filter(pl.col({col!r}).is_in({items!r}))"
