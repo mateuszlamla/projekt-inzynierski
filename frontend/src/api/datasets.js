@@ -20,9 +20,17 @@ export const datasetApi = {
     return res.data;
   },
 
-  getViewData: async (fileId, limit = 50) => {
+  getViewData: async (fileId, limit = 50, offset = 0) => {
     const res = await apiClient.get("/data/view", {
-      params: { file_id: fileId, limit },
+      params: { file_id: fileId, limit, offset },
+    });
+    return res.data;
+  },
+
+  getProfile: async (fileId) => {
+    const res = await apiClient.get("/data/profile", {
+      params: { file_id: fileId },
+      timeout: 0,
     });
     return res.data;
   },

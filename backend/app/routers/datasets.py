@@ -1,6 +1,6 @@
 from typing import Literal
 
-from fastapi import APIRouter, Depends, File, Form, UploadFile
+from fastapi import APIRouter, Depends, File, Form, Query, UploadFile
 
 from app.dependencies import get_registry
 from app.services.datasets.importers import CsvOptions
@@ -33,8 +33,8 @@ def upload_csv(
 @router.get("/data/view")
 def view_data(
     file_id: str,
-    offset: int = 0,
-    limit: int = 50,
+    offset: int = Query(0, ge=0),
+    limit: int = Query(50, ge=1, le=1000),
     registry: DatasetRegistry = Depends(get_registry),
 ):
     return registry.get(file_id).get_preview(offset=offset, limit=limit)

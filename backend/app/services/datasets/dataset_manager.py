@@ -1,4 +1,5 @@
 import json
+import math
 import os
 import shutil
 import uuid
@@ -14,6 +15,14 @@ from app.services.datasets.importers import (
     convert_to_parquet,
 )
 from app.services.datasets.steps import apply_step, validate_step
+
+
+def _json_safe(row: dict) -> dict:
+    """NaN i nieskończoność nie istnieją w JSON, więc idą jako tekst."""
+    return {
+        key: str(value) if isinstance(value, float) and not math.isfinite(value) else value
+        for key, value in row.items()
+    }
 
 
 class DatasetManager:
@@ -176,7 +185,7 @@ class DatasetManager:
             **self.summary(),
             "total_rows": self.rows_count,
             "steps": self.pipeline_steps,
-            "data": df_page.to_dicts(),
+            "data": [_json_safe(row) for row in df_page.to_dicts()],
         }
 
     def summary(self) -> dict:
@@ -203,7 +212,7 @@ class DatasetManager:
             if dtype.is_numeric():
                 exprs += [column.min().alias("min"), column.max().alias("max")]
             stats = lf.select(exprs).collect(engine="streaming").row(0, named=True)
-            profile[name] = {"dtype": str(dtype), "min": None, "max": None, **stats}
+            profile[name] = _json_safe({"dtype": str(dtype), "min": None, "max": None, **stats})
         return profile
 
     def _refresh_metadata(self):

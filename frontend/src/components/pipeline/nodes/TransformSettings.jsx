@@ -4,6 +4,7 @@ import { pipelineApi } from "../../../api/pipeline";
 import { findInputNodes } from "../../../hooks/useUpstreamDataset";
 import { useDatasetStore } from "../../../store/useDatasetStore";
 import { usePipelineStore } from "../../../store/usePipelineStore";
+import { DataTable } from "../../common/DataTable";
 import { ColumnPicker } from "./ColumnPicker";
 
 const FILTER_OPERATORS = [
@@ -140,6 +141,9 @@ export function TransformSettings({ node, nodes, connections, updateNodeData }) 
   const [params, setParams] = useState(node.data?.params ?? {});
   const [busy, setBusy] = useState(false);
   const [code, setCode] = useState(null);
+  const [preview, setPreview] = useState(false);
+  // Po ponownym zastosowaniu file_id się nie zmienia, więc tabelę odświeża licznik
+  const [runs, setRuns] = useState(0);
   const set = (patch) => setParams((current) => ({ ...current, ...patch }));
 
   const inputs = findInputNodes(node, nodes, connections);
@@ -157,6 +161,7 @@ export function TransformSettings({ node, nodes, connections, updateNodeData }) 
       // Węzły zależne przeliczyły się na serwerze, więc odświeżamy wszystkie
       const datasets = await useDatasetStore.getState().fetchDatasets();
       usePipelineStore.getState().syncDatasets(datasets);
+      setRuns((n) => n + 1);
     } catch (error) {
       const message = typeof error.message === "string" ? error.message : "Nie udało się wykonać operacji";
       updateNodeData(node.id, { params, error: message });
@@ -215,6 +220,9 @@ export function TransformSettings({ node, nodes, connections, updateNodeData }) 
             Wynik: {node.data.rowsCount?.toLocaleString()} wierszy
           </p>
           <div className="flex gap-2">
+            <button onClick={() => setPreview((open) => !open)} className="text-xs text-slate-700 hover:underline cursor-pointer">
+              {preview ? "Ukryj dane" : "Pokaż dane"}
+            </button>
             <button onClick={showCode} className="text-xs text-blue-700 hover:underline cursor-pointer">
               Pokaż kod
             </button>
@@ -224,6 +232,7 @@ export function TransformSettings({ node, nodes, connections, updateNodeData }) 
               </button>
             )}
           </div>
+          {preview && <DataTable key={runs} fileId={node.data.fileId} />}
           {code && (
             <pre className="text-[11px] bg-slate-900 text-slate-100 rounded-lg p-3 overflow-auto max-h-48 select-text">
               {code.code}
