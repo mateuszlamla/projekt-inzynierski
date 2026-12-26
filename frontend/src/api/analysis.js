@@ -16,6 +16,22 @@ export const analysisApi = {
     return res.data;
   },
 
+  // Wartości kolumny grupującej z licznościami, od najczęstszej
+  getGroupValues: async (payload) => {
+    const res = await apiClient.post("/analysis/group-values", payload);
+    return res.data;
+  },
+
+  runTTest: async (payload) => {
+    const res = await apiClient.post("/analysis/t-test", payload);
+    return res.data;
+  },
+
+  runChiSquare: async (payload) => {
+    const res = await apiClient.post("/analysis/chi-square", payload);
+    return res.data;
+  },
+
   trainLinearRegression: async (payload) => {
     const res = await apiClient.post("/ml/linear_regression", payload);
     return res.data;

@@ -12,6 +12,19 @@ from matplotlib.ticker import FuncFormatter
 
 from app.services.formatting import format_number
 
+COLORS = [
+    "#0d9488",
+    "#f59e0b",
+    "#6366f1",
+    "#ec4899",
+    "#84cc16",
+    "#0ea5e9",
+    "#ef4444",
+    "#a855f7",
+    "#78716c",
+    "#14532d",
+]
+GRID = {"linestyle": "--", "alpha": 0.4}
 MAX_LABEL_LENGTH = 24
 
 _number_axis = FuncFormatter(lambda value, _pos: format_number(float(value)))
@@ -53,4 +66,47 @@ def correlation_heatmap(columns: list[str], matrix: list[list[float | None]]) ->
                     color="white" if value is not None and abs(value) > 0.6 else "#0f172a",
                 )
     fig.colorbar(image, ax=ax, shrink=0.8).ax.yaxis.set_major_formatter(_number_axis)
+    return _to_base64(fig)
+
+
+def box_plot(samples: list[np.ndarray], labels: list[str], y_label: str) -> str:
+    fig = Figure(figsize=(6, 4), layout="constrained")
+    ax = fig.subplots()
+    boxes = ax.boxplot(
+        samples,
+        tick_labels=[_short(label) for label in labels],
+        patch_artist=True,
+        showmeans=True,
+        widths=0.5,
+        medianprops={"color": "#0f172a"},
+        meanprops={"marker": "D", "markerfacecolor": "white", "markeredgecolor": "#0f172a"},
+        flierprops={"markersize": 3, "alpha": 0.4},
+    )
+    for box, color in zip(boxes["boxes"], COLORS, strict=False):
+        box.set_facecolor(color)
+        box.set_alpha(0.7)
+    ax.set_ylabel(_short(y_label))
+    ax.yaxis.set_major_formatter(_number_axis)
+    ax.grid(True, axis="y", **GRID)
+    return _to_base64(fig)
+
+
+def share_bars(
+    counts: np.ndarray, row_labels: list[str], col_labels: list[str], row_title: str, col_title: str
+) -> str:
+    """Struktura procentowa kategorii `col_title` w każdej kategorii `row_title`."""
+    shares = counts / counts.sum(axis=1, keepdims=True) * 100
+    fig = Figure(figsize=(7, max(2.6, 1.4 + 0.36 * len(row_labels))), layout="constrained")
+    ax = fig.subplots()
+    names = [_short(label) for label in row_labels]
+    left = np.zeros(len(names))
+    for j, label in enumerate(col_labels):
+        ax.barh(range(len(names)), shares[:, j], left=left, color=COLORS[j], label=_short(label))
+        left += shares[:, j]
+    ax.set_yticks(range(len(names)), names)
+    ax.invert_yaxis()
+    ax.set_xlim(0, 100)
+    ax.set_xlabel("Udział (%)")
+    ax.set_ylabel(_short(row_title))
+    fig.legend(title=_short(col_title), loc="outside right upper", fontsize=8)
     return _to_base64(fig)

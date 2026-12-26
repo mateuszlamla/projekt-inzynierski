@@ -3,9 +3,11 @@ from typing import Annotated, Literal
 from pydantic import BaseModel, Field, StringConstraints
 
 from app.schemas.analysis import (
+    ChiSquareRequest,
     CorrelationRequest,
     DescriptiveStatsRequest,
     LinearRegressionRequest,
+    TTestRequest,
 )
 from app.schemas.charts import BarChartRequest, LineChartRequest
 
@@ -71,13 +73,25 @@ class CorrelationSection(ResultSection):
     request: CorrelationRequest
 
 
+class TTestSection(ResultSection):
+    type: Literal["t_test"]
+    request: TTestRequest
+
+
+class ChiSquareSection(ResultSection):
+    type: Literal["chi_square"]
+    request: ChiSquareRequest
+
+
 ReportSection = Annotated[
     TextSection
     | BarChartSection
     | LineChartSection
     | DescriptiveSection
     | RegressionSection
-    | CorrelationSection,
+    | CorrelationSection
+    | TTestSection
+    | ChiSquareSection,
     Field(discriminator="type"),
 ]
 
@@ -87,7 +101,9 @@ ResultReportSection = Annotated[
     | LineChartSection
     | DescriptiveSection
     | RegressionSection
-    | CorrelationSection,
+    | CorrelationSection
+    | TTestSection
+    | ChiSquareSection,
     Field(discriminator="type"),
 ]
 

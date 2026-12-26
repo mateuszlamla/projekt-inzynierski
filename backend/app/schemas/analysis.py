@@ -1,6 +1,6 @@
-from typing import Literal
+from typing import Annotated, Literal
 
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 
 class DescriptiveStatsRequest(BaseModel):
@@ -18,3 +18,36 @@ class CorrelationRequest(BaseModel):
     file_id: str
     columns: list[str] | None = None  # None: wszystkie kolumny liczbowe
     method: Literal["pearson", "spearman"] = "pearson"
+
+
+class GroupValuesRequest(BaseModel):
+    file_id: str
+    column: str
+
+
+class IndependentTTestRequest(BaseModel):
+    variant: Literal["independent"]
+    file_id: str
+    value_col: str
+    group_col: str
+    # Bez wskazania grup kolumna group_col musi mieć dokładnie dwie wartości
+    group_a: str | None = None
+    group_b: str | None = None
+
+
+class PairedTTestRequest(BaseModel):
+    variant: Literal["paired"]
+    file_id: str
+    col_a: str
+    col_b: str
+
+
+TTestRequest = Annotated[
+    IndependentTTestRequest | PairedTTestRequest, Field(discriminator="variant")
+]
+
+
+class ChiSquareRequest(BaseModel):
+    file_id: str
+    col_a: str
+    col_b: str
