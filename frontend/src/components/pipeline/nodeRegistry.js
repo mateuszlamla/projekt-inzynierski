@@ -6,6 +6,7 @@ import { DataViewSettings } from "./nodes/DataViewSettings";
 import { DescriptiveStatsSettings } from "./nodes/DescriptiveStatsSettings";
 import { FilterSettings } from "./nodes/FilterSettings";
 import { LineChartSettings } from "./nodes/LineChartSettings";
+import { KMeansSettings } from "./nodes/KMeansSettings";
 import { LinearRegressionSettings } from "./nodes/LinearRegressionSettings";
 import { OutliersSettings } from "./nodes/OutliersSettings";
 import { ReportSettings } from "./nodes/ReportSettings";
@@ -131,6 +132,13 @@ export const NODE_CATEGORIES = [
         inputs: 1,
         outputs: 1,
       },
+      {
+        type: "kmeans",
+        label: "K-średnie (klastry)",
+        icon: "Clusters",
+        inputs: 1,
+        outputs: 1,
+      },
     ],
   },
   {
@@ -176,6 +184,7 @@ export const NODE_SETTINGS = {
   t_test: { component: TTestSettings, wide: true },
   chi_square: { component: ChiSquareSettings, wide: true },
   outliers: { component: OutliersSettings, wide: true },
+  kmeans: { component: KMeansSettings, wide: true },
   linear_regression: { component: LinearRegressionSettings, wide: true },
   report: { component: ReportSettings, wide: true },
 };

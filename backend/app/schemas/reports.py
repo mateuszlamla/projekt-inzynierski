@@ -6,6 +6,7 @@ from app.schemas.analysis import (
     ChiSquareRequest,
     CorrelationRequest,
     DescriptiveStatsRequest,
+    KMeansRequest,
     LinearRegressionRequest,
     OutliersRequest,
     TTestRequest,
@@ -89,6 +90,11 @@ class OutliersSection(ResultSection):
     request: OutliersRequest
 
 
+class KMeansSection(ResultSection):
+    type: Literal["kmeans"]
+    request: KMeansRequest
+
+
 ReportSection = Annotated[
     TextSection
     | BarChartSection
@@ -98,7 +104,8 @@ ReportSection = Annotated[
     | CorrelationSection
     | TTestSection
     | ChiSquareSection
-    | OutliersSection,
+    | OutliersSection
+    | KMeansSection,
     Field(discriminator="type"),
 ]
 
@@ -111,7 +118,8 @@ ResultReportSection = Annotated[
     | CorrelationSection
     | TTestSection
     | ChiSquareSection
-    | OutliersSection,
+    | OutliersSection
+    | KMeansSection,
     Field(discriminator="type"),
 ]
 

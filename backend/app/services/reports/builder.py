@@ -13,6 +13,7 @@ from app.schemas.reports import (
     ChiSquareSection,
     CorrelationSection,
     DescriptiveSection,
+    KMeansSection,
     LineChartSection,
     OutliersSection,
     RegressionSection,
@@ -21,6 +22,7 @@ from app.schemas.reports import (
     TTestSection,
 )
 from app.services.ai.base import ResultDescriber
+from app.services.analysis.clustering import kmeans
 from app.services.analysis.correlation import METHODS, correlations
 from app.services.analysis.descriptive_stats import describe
 from app.services.analysis.hypothesis_tests import chi_square, t_test
@@ -49,6 +51,7 @@ FALLBACK_HEADINGS = {
     "t_test": "Test t-Studenta",
     "chi_square": "Test chi-kwadrat",
     "outliers": "Wartości odstające",
+    "kmeans": "Klasteryzacja k-średnich",
 }
 
 
@@ -202,6 +205,12 @@ def _outliers(section: OutliersSection, registry: DatasetRegistry) -> dict:
     return _analysis(section.heading or "Wartości odstające", result)
 
 
+def _kmeans(section: KMeansSection, registry: DatasetRegistry) -> dict:
+    req = section.request
+    result = kmeans(registry.get_lazy_frame(req.file_id), req.columns, req.k, req.standardize)
+    return _analysis(section.heading or "Klasteryzacja k-średnich", result)
+
+
 SECTION_BUILDERS: dict[str, Callable[..., dict]] = {
     "text": _text,
     "bar_chart": _bar_chart,
@@ -212,6 +221,7 @@ SECTION_BUILDERS: dict[str, Callable[..., dict]] = {
     "t_test": _t_test,
     "chi_square": _chi_square,
     "outliers": _outliers,
+    "kmeans": _kmeans,
 }
 
 
