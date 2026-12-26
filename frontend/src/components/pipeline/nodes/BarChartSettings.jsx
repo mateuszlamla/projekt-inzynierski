@@ -1,3 +1,4 @@
+import { useDatasetName } from "../../../store/useDatasetStore";
 import { useState } from "react";
 import { chartApi } from "../../../api/charts";
 import { useUpstreamDataset } from "../../../hooks/useUpstreamDataset";
@@ -8,6 +9,7 @@ export function BarChartSettings({ node, connections, nodes, updateNodeData }) {
     nodes,
     connections,
   );
+  const fileName = useDatasetName(fileId);
 
   // Stany konfiguracji (zapisane w węźle lub domyślne)
   const [activeTab, setActiveTab] = useState("data"); // 'data' | 'style' | 'preview' | 'code'
@@ -142,7 +144,7 @@ export function BarChartSettings({ node, connections, nodes, updateNodeData }) {
         <div className="flex items-center gap-3">
           <span>Dane źródłowe: {fileId ? "✅ Połączono" : "❌ Brak"}</span>
           {fileId && <span className="text-slate-400">|</span>}
-          {fileId && <span>Plik: <strong className="text-slate-700">{fileId}</strong></span>}
+          {fileId && <span>Plik: <strong className="text-slate-700">{fileName}</strong></span>}
         </div>
         <span className="text-slate-500 font-sans">Kolumn: {columns.length}</span>
       </div>

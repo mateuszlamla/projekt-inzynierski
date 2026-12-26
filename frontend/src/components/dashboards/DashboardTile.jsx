@@ -17,7 +17,7 @@ import {
 } from "./crossFilterUtils";
 import { parseChartSpecJson } from "../charts/chartSpec";
 import { useChartStore } from "../../store/useChartStore";
-import { useDatasetStore } from "../../store/useDatasetStore";
+import { useDatasetStore, useDatasetName } from "../../store/useDatasetStore";
 
 const AGG_LABELS = {
     sum: "Suma",
@@ -57,6 +57,7 @@ export function DashboardTile({
 
     const cfg = useMemo(() => tile.config || {}, [tile.config]);
     const fileId = tile.file_id || null;
+    const fileName = useDatasetName(fileId);
     const xCol = cfg.xAxis || "region";
     const yCol = cfg.yAxis || "sprzedaz_pln";
     const groupCol = cfg.groupCol || "";
@@ -425,7 +426,7 @@ export function DashboardTile({
                                 {loading ? "..." : formatKpiNumber(kpiValue)}
                             </div>
                             <div className="flex items-center justify-between text-[10px] text-slate-400">
-                                <span className="truncate">{fileId || "Szablon demo"}</span>
+                                <span className="truncate">{fileName || "Szablon demo"}</span>
                                 {tileData?.summary?.categories_count !== undefined && (
                                     <span>Grupy: {tileData.summary.categories_count}</span>
                                 )}

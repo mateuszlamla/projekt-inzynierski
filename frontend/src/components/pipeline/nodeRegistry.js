@@ -33,13 +33,6 @@ export const NODE_CATEGORIES = [
         inputs: 0,
         outputs: 1,
       },
-      {
-        type: "database",
-        label: "Baza danych",
-        icon: "Database",
-        inputs: 0,
-        outputs: 1,
-      },
     ],
   },
   {

@@ -1,3 +1,4 @@
+import { useDatasetStore } from "../../../store/useDatasetStore";
 import { useEffect, useRef, useState } from "react";
 import { reportsApi } from "../../../api/reports";
 import {
@@ -144,7 +145,13 @@ export function ReportSettings({ node, connections, nodes, updateNodeData }) {
 
   const connected = connectedNodes(node.id, nodes, connections);
   const items = syncReportItems(savedItems, connected);
-  const request = buildReportRequest(title, items, nodes);
+  const datasets = useDatasetStore((s) => s.availableDatasets);
+  const request = buildReportRequest(
+    title,
+    items,
+    nodes,
+    (id) => datasets.find((d) => d.file_id === id)?.file_name ?? id
+  );
   const missingAi = itemsMissingAi(items, nodes);
   const anyAiBusy = Object.keys(aiBusy).length > 0;
 

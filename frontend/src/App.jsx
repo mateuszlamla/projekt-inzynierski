@@ -1,4 +1,6 @@
+import { useEffect } from "react";
 import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
+import { useDatasetStore } from "./store/useDatasetStore";
 import { Navbar } from "./components/layout/Navbar";
 import PipelinePage from "./pages/PipelinePage";
 import ChartCreatorPage from "./pages/ChartCreatorPage";
@@ -6,6 +8,13 @@ import DashboardsPage from "./pages/DashboardsPage";
 import ScriptEditorPage from "./pages/ScriptEditorPage";
 
 export default function App() {
+  const fetchDatasets = useDatasetStore((s) => s.fetchDatasets);
+
+  // Zbiory zapisane na serwerze są widoczne od razu, także po jego restarcie
+  useEffect(() => {
+    fetchDatasets();
+  }, [fetchDatasets]);
+
   return (
     <BrowserRouter>
       <div className="flex flex-col h-screen w-screen overflow-hidden bg-slate-100 font-sans">

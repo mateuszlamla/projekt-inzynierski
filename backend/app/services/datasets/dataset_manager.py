@@ -1,3 +1,4 @@
+import json
 import os
 import shutil
 import uuid
@@ -6,143 +7,156 @@ from typing import BinaryIO
 import polars as pl
 
 from app.exceptions import InvalidRequestError
-from app.services.datasets.steps import TYPE_MAP, apply_step
-
-SUPPORTED_SOURCE_TYPES = ("csv", "json")
-COPY_CHUNK_SIZE = 1024 * 1024
-
-
-def _apply_type_overrides(lf: pl.LazyFrame, type_overrides: dict | None) -> pl.LazyFrame:
-    if not type_overrides:
-        return lf
-    columns = lf.collect_schema().names()
-    cast_exprs = [
-        pl.col(col).cast(TYPE_MAP[dtype], strict=False)
-        for col, dtype in type_overrides.items()
-        if dtype in TYPE_MAP and col in columns
-    ]
-    return lf.with_columns(cast_exprs) if cast_exprs else lf
+from app.services.datasets.importers import (
+    CHUNK_SIZE,
+    SUPPORTED_SOURCE_TYPES,
+    CsvOptions,
+    convert_to_parquet,
+)
+from app.services.datasets.steps import apply_step, validate_step
 
 
 class DatasetManager:
     """
-    Jeden wgrany zbiór danych: plik Parquet na dysku i lista kroków czyszczenia,
-    które są nakładane leniwie przy każdym odczycie.
+    Jeden wgrany zbiór danych: plik Parquet na dysku, lista kroków czyszczenia
+    nakładanych leniwie przy odczycie oraz plik JSON z opisem, dzięki któremu
+    zbiór przetrwa restart serwera.
     """
 
-    def __init__(self, file_name: str, source_type: str, storage_dir: str):
-        self.file_id = file_name
-        self.filename = file_name
-        self.source_type = source_type
+    def __init__(self, file_id: str, file_name: str, storage_dir: str):
+        self.file_id = file_id
+        self.file_name = file_name
         self.storage_dir = storage_dir
-        self.parquet_path = os.path.join(storage_dir, f"{self.filename}.parquet")
+        self.parquet_path = os.path.join(storage_dir, f"{file_id}.parquet")
+        self.metadata_path = os.path.join(storage_dir, f"{file_id}.json")
 
         self.rows_count: int = 0
         self.columns: dict[str, str] = {}
         self.pipeline_steps: list[dict] = []
+        self.warnings: list[str] = []
 
-    def load_file(self, source: bytes | BinaryIO, type_overrides: dict | None = None):
-        """
-        Zapisuje wgrany plik na dysk kawałkami i konwertuje go do Parquet.
-        CSV jest przetwarzany strumieniowo, więc nie musi mieścić się w pamięci.
-        """
-        if self.source_type not in SUPPORTED_SOURCE_TYPES:
+    def load_file(self, source: bytes | BinaryIO, options: CsvOptions | None = None):
+        """Zapisuje wgrany plik na dysk kawałkami i konwertuje go do Parquet."""
+        source_type = self.file_name.rsplit(".", 1)[-1].lower()
+        if source_type not in SUPPORTED_SOURCE_TYPES:
             raise InvalidRequestError(
-                f"Nieobsługiwany format pliku '.{self.source_type}'. Wybierz plik CSV lub JSON."
+                f"Nieobsługiwany format pliku '.{source_type}'. Wybierz plik CSV, JSON lub NDJSON."
             )
 
         os.makedirs(self.storage_dir, exist_ok=True)
-        # Pliki robocze mają unikalne nazwy, a gotowy Parquet podmieniamy na końcu:
-        # nieudane wgranie nie niszczy wcześniejszej wersji zbioru
-        temp_base = os.path.join(self.storage_dir, f".upload-{uuid.uuid4().hex}")
-        raw_path = f"{temp_base}.{self.source_type}"
-        temp_parquet = f"{temp_base}.parquet"
-
+        # Katalog roboczy na plik źródłowy i pośredni; znika także po błędzie
+        work_dir = os.path.join(self.storage_dir, f".upload-{self.file_id}")
+        os.makedirs(work_dir)
         try:
+            raw_path = os.path.join(work_dir, f"raw.{source_type}")
             with open(raw_path, "wb") as raw:
                 if isinstance(source, bytes):
                     raw.write(source)
                 else:
-                    shutil.copyfileobj(source, raw, COPY_CHUNK_SIZE)
+                    shutil.copyfileobj(source, raw, CHUNK_SIZE)
 
-            if self.source_type == "csv":
-                self._csv_to_parquet(raw_path, temp_parquet, type_overrides)
-            else:
-                # Zwykłego JSON nie da się czytać strumieniowo
-                df = pl.read_json(raw_path)
-                _apply_type_overrides(df.lazy(), type_overrides).collect().write_parquet(
-                    temp_parquet
-                )
-
+            temp_parquet = os.path.join(work_dir, "data.parquet")
+            self.warnings = convert_to_parquet(
+                source_type, raw_path, temp_parquet, options or CsvOptions()
+            )
             os.replace(temp_parquet, self.parquet_path)
         finally:
-            for path in (raw_path, temp_parquet):
-                if os.path.exists(path):
-                    os.remove(path)
+            shutil.rmtree(work_dir, ignore_errors=True)
 
         self._refresh_metadata()
+        self.save()
 
-    @staticmethod
-    def _csv_to_parquet(csv_path: str, parquet_path: str, type_overrides: dict | None):
-        def convert(**options):
-            lf = pl.scan_csv(csv_path, **options)
-            _apply_type_overrides(lf, type_overrides).sink_parquet(parquet_path)
+    @classmethod
+    def restore(cls, file_id: str, storage_dir: str) -> "DatasetManager":
+        """Odtwarza zbiór zapisany przed restartem serwera."""
+        manager = cls(file_id, file_id, storage_dir)
+        if os.path.exists(manager.metadata_path):
+            with open(manager.metadata_path, encoding="utf-8") as f:
+                saved = json.load(f)
+            manager.file_name = saved["file_name"]
+            manager.rows_count = saved["rows_count"]
+            manager.columns = saved["columns"]
+            manager.pipeline_steps = saved["steps"]
+            manager.warnings = saved["warnings"]
+        else:
+            # Pliki sprzed wprowadzenia opisu: identyfikatorem była nazwa pliku
+            manager._refresh_metadata()
+        return manager
 
-        try:
-            # Szybka ścieżka: typy z pierwszych wierszy, błąd zamiast cichego gubienia
-            convert(infer_schema_length=10000)
-        except pl.exceptions.ComputeError:
-            # Dalej w pliku jest wartość niepasująca do typu (np. 2.5 w kolumnie
-            # liczb całkowitych), więc wyznaczamy typy z całego pliku
-            convert(infer_schema_length=None, ignore_errors=True)
+    def save(self):
+        temp_path = f"{self.metadata_path}.tmp"
+        with open(temp_path, "w", encoding="utf-8") as f:
+            json.dump(
+                {
+                    "file_name": self.file_name,
+                    "rows_count": self.rows_count,
+                    "columns": self.columns,
+                    "steps": self.pipeline_steps,
+                    "warnings": self.warnings,
+                },
+                f,
+                ensure_ascii=False,
+            )
+        os.replace(temp_path, self.metadata_path)
 
     def get_lazy_frame(self) -> pl.LazyFrame:
-        lf = pl.scan_parquet(self.parquet_path)
+        lf = pl.scan_parquet(self.parquet_path, glob=False)
         for step in self.pipeline_steps:
             if step.get("enabled", True):
                 lf = apply_step(lf, step)
         return lf
 
     def add_step(self, step_type: str, params: dict):
-        self.pipeline_steps.append(
-            {
-                "step_id": str(uuid.uuid4())[:8],
-                "type": step_type,
-                "enabled": True,
-                "params": params,
-            }
-        )
+        step = {
+            "step_id": str(uuid.uuid4())[:8],
+            "type": step_type,
+            "enabled": True,
+            "params": params,
+        }
+        # Krok trafia na listę dopiero, gdy da się go wykonać na danych
+        validate_step(self.get_lazy_frame(), step)
+        self.pipeline_steps.append(step)
         self._refresh_metadata()
+        self.save()
 
     def undo_last_step(self):
         if self.pipeline_steps:
             self.pipeline_steps.pop()
             self._refresh_metadata()
+            self.save()
 
     def get_preview(self, offset: int = 0, limit: int = 50) -> dict:
-        lf = self.get_lazy_frame()
-        df_page = lf.slice(offset, limit).collect()
+        df_page = self.get_lazy_frame().slice(offset, limit).collect()
         return {
-            "file_id": self.filename,
+            **self.summary(),
             "total_rows": self.rows_count,
-            "columns": list(self.columns.keys()),
-            "column_types": self.columns,
             "steps": self.pipeline_steps,
             "data": df_page.to_dicts(),
         }
 
+    def summary(self) -> dict:
+        return {
+            "file_id": self.file_id,
+            "file_name": self.file_name,
+            "columns": list(self.columns.keys()),
+            "column_types": self.columns,
+            "rows_count": self.rows_count,
+        }
+
     def get_profile(self) -> dict:
-        df = self.get_lazy_frame().collect()
+        """Statystyki kolumn liczone leniwie, po jednej kolumnie naraz."""
+        lf = self.get_lazy_frame()
         profile = {}
-        for col in df.columns:
-            s = df[col]
-            profile[col] = {
-                "dtype": str(s.dtype),
-                "null_count": s.null_count(),
-                "unique_count": s.n_unique(),
-                "min": s.min() if s.dtype.is_numeric() else None,
-                "max": s.max() if s.dtype.is_numeric() else None,
-            }
+        for name, dtype in lf.collect_schema().items():
+            column = pl.col(name)
+            exprs = [
+                column.null_count().alias("null_count"),
+                column.n_unique().alias("unique_count"),
+            ]
+            if dtype.is_numeric():
+                exprs += [column.min().alias("min"), column.max().alias("max")]
+            stats = lf.select(exprs).collect(engine="streaming").row(0, named=True)
+            profile[name] = {"dtype": str(dtype), "min": None, "max": None, **stats}
         return profile
 
     def _refresh_metadata(self):

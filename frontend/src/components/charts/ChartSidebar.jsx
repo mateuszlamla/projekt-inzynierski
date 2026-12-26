@@ -52,7 +52,7 @@ export function ChartSidebar({
             <option value="">-- Szablon demo --</option>
             {availableDatasets.map((ds) => (
               <option key={ds.file_id} value={ds.file_id}>
-                {ds.file_id} ({ds.rows_count?.toLocaleString()} wierszy)
+                {ds.file_name} ({ds.rows_count?.toLocaleString()} wierszy)
               </option>
             ))}
           </select>
@@ -167,7 +167,7 @@ export function ChartSidebar({
               : "📁 Wgraj własny plik CSV"}
           <input
             type="file"
-            accept=".csv"
+            accept=".csv,.json,.ndjson,.jsonl"
             onChange={onQuickUpload}
             disabled={uploadLoading}
             className="hidden"

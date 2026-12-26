@@ -1,26 +1,33 @@
-from fastapi import APIRouter, Depends, File, UploadFile
+from typing import Literal
+
+from fastapi import APIRouter, Depends, File, Form, UploadFile
 
 from app.dependencies import get_registry
+from app.services.datasets.importers import CsvOptions
 from app.services.datasets.registry import DatasetRegistry
 
 router = APIRouter(tags=["datasets"])
 
 
+# Nazwy z formularza na znaki; "auto" (brak) oznacza wykrycie z pliku
+SEPARATOR_CHOICES = {"comma": ",", "semicolon": ";", "tab": "\t"}
+
+
 @router.post("/upload-csv")
 def upload_csv(
     file: UploadFile = File(...),
+    separator: Literal["auto", "comma", "semicolon", "tab"] = Form("auto"),
+    encoding: Literal["auto", "utf-8", "cp1250"] = Form("auto"),
     registry: DatasetRegistry = Depends(get_registry),
 ):
+    options = CsvOptions(
+        separator=SEPARATOR_CHOICES.get(separator),
+        encoding=None if encoding == "auto" else encoding,
+    )
     # Zwykłe def: FastAPI uruchamia je w puli wątków, więc długa konwersja
     # nie blokuje innych żądań. file.file to plik tymczasowy, nie bufor w pamięci
-    manager = registry.load(file.filename, file.file)
-    return {
-        "status": "success",
-        "file_id": manager.file_id,
-        "columns": list(manager.columns.keys()),
-        "column_types": manager.columns,
-        "rows_count": manager.rows_count,
-    }
+    manager = registry.load(file.filename, file.file, options)
+    return {"status": "success", **manager.summary(), "warnings": manager.warnings}
 
 
 @router.get("/data/view")
