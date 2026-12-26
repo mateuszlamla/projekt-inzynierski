@@ -14,6 +14,7 @@ from app.schemas.reports import (
     CorrelationSection,
     DescriptiveSection,
     LineChartSection,
+    OutliersSection,
     RegressionSection,
     ReportRequest,
     TextSection,
@@ -23,6 +24,7 @@ from app.services.ai.base import ResultDescriber
 from app.services.analysis.correlation import METHODS, correlations
 from app.services.analysis.descriptive_stats import describe
 from app.services.analysis.hypothesis_tests import chi_square, t_test
+from app.services.analysis.outliers import find_outliers
 from app.services.analysis.regression import linear_regression
 from app.services.charts.aggregation import AGGREGATION_LABELS
 from app.services.charts.bar_chart import build_bar_chart
@@ -46,6 +48,7 @@ FALLBACK_HEADINGS = {
     "correlation": "Korelacje",
     "t_test": "Test t-Studenta",
     "chi_square": "Test chi-kwadrat",
+    "outliers": "Wartości odstające",
 }
 
 
@@ -143,6 +146,7 @@ def _descriptive(section: DescriptiveSection, registry: DatasetRegistry) -> dict
     return {
         "kind": "descriptive",
         "heading": section.heading or "Statystyki opisowe",
+        "interpretation": result["interpretation"],
         "rows_count": result["rows_count"],
         "numeric": result["numeric"],
         "categorical": result["categorical"],
@@ -191,6 +195,13 @@ def _chi_square(section: ChiSquareSection, registry: DatasetRegistry) -> dict:
     return _analysis(section.heading or f"Test chi-kwadrat: {req.col_a} i {req.col_b}", result)
 
 
+def _outliers(section: OutliersSection, registry: DatasetRegistry) -> dict:
+    req = section.request
+    lf = registry.get_lazy_frame(req.file_id)
+    result = find_outliers(lf, req.columns, req.method, req.threshold)
+    return _analysis(section.heading or "Wartości odstające", result)
+
+
 SECTION_BUILDERS: dict[str, Callable[..., dict]] = {
     "text": _text,
     "bar_chart": _bar_chart,
@@ -200,6 +211,7 @@ SECTION_BUILDERS: dict[str, Callable[..., dict]] = {
     "correlation": _correlation,
     "t_test": _t_test,
     "chi_square": _chi_square,
+    "outliers": _outliers,
 }
 
 

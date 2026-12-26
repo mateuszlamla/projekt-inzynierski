@@ -5,8 +5,11 @@ from typing import Any
 import polars as pl
 
 from app.exceptions import InvalidRequestError
+from app.services.formatting import format_number
 
 TOP_VALUES_LIMIT = 5
+# Od takiej różnicy średniej i mediany (w odchyleniach std.) rozkład opisujemy jako skośny
+SKEW_THRESHOLD = 0.2
 
 NUMERIC_STATS = ["count", "missing", "mean", "std", "min", "q1", "median", "q3", "max"]
 CATEGORICAL_STATS = ["count", "missing", "unique"]
@@ -61,6 +64,45 @@ def _top_values_query(lf: pl.LazyFrame, col: str) -> pl.LazyFrame:
         .sort(["count", col], descending=[True, False])
         .head(TOP_VALUES_LIMIT)
     )
+
+
+def _interpret(rows_count: int, numeric: list[dict], categorical: list[dict]) -> str:
+    """Największe braki danych i najbardziej skośny rozkład, według stałych reguł."""
+    columns = numeric + categorical
+    if rows_count == 0 or not columns:
+        return "Brak danych do opisania."
+
+    with_missing = [c for c in columns if c["missing"] > 0]
+    if with_missing:
+        worst = max(with_missing, key=lambda c: c["missing"])
+        share = format_number(worst["missing"] / rows_count * 100, 1)
+        text = (
+            f"Braki danych występują w {len(with_missing)} z {len(columns)} opisanych kolumn, "
+            f"najwięcej w kolumnie {worst['column']} ({share}% wierszy)."
+        )
+    else:
+        text = "Opisane kolumny nie mają braków danych."
+
+    def skew(column: dict) -> float:
+        # Różnica średniej i mediany w odchyleniach standardowych, zawsze od -1 do 1
+        if not column["std"] or column["mean"] is None:
+            return 0.0
+        return (column["mean"] - column["median"]) / column["std"]
+
+    skewed = max(numeric, key=lambda c: abs(skew(c)), default=None)
+    if skewed is not None and abs(skew(skewed)) >= SKEW_THRESHOLD:
+        relation, effect = (
+            ("większa", "zawyżają ją wysokie wartości")
+            if skew(skewed) > 0
+            else ("mniejsza", "zaniżają ją niskie wartości")
+        )
+        text += (
+            f" Najbardziej skośny rozkład ma kolumna {skewed['column']}: średnia "
+            f"({format_number(skewed['mean'])}) jest {relation} od mediany "
+            f"({format_number(skewed['median'])}), co sugeruje, że "
+            f"{effect}."
+        )
+    return text
 
 
 def describe(lf: pl.LazyFrame, columns: list[str] | None = None) -> dict[str, Any]:
@@ -121,4 +163,5 @@ def describe(lf: pl.LazyFrame, columns: list[str] | None = None) -> dict[str, An
         "rows_count": stats["rows_count"],
         "numeric": numeric,
         "categorical": categorical,
+        "interpretation": _interpret(stats["rows_count"], numeric, categorical),
     }

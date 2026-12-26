@@ -110,3 +110,18 @@ def share_bars(
     ax.set_ylabel(_short(row_title))
     fig.legend(title=_short(col_title), loc="outside right upper", fontsize=8)
     return _to_base64(fig)
+
+
+def outlier_share_bars(columns: list[str], percents: list[float]) -> str:
+    fig = Figure(figsize=(6.5, max(2.2, 1.2 + 0.34 * len(columns))), layout="constrained")
+    ax = fig.subplots()
+    bars = ax.barh(range(len(columns)), percents, color=COLORS[0], height=0.6)
+    ax.bar_label(bars, [f"{format_number(float(p), 2)}%" for p in percents], padding=3, fontsize=8)
+    ax.set_yticks(range(len(columns)), [_short(c) for c in columns])
+    ax.invert_yaxis()
+    ax.set_xlim(0, max(max(percents) * 1.18, 1))
+    ax.set_xlabel("Wartości odstające (%)")
+    ax.xaxis.set_major_formatter(_number_axis)
+    ax.grid(True, axis="x", **GRID)
+    ax.set_axisbelow(True)
+    return _to_base64(fig)

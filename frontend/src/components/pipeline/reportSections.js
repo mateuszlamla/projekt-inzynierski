@@ -12,6 +12,7 @@ export const REPORTABLE_NODE_TYPES = {
   correlation: "correlation",
   t_test: "t_test",
   chi_square: "chi_square",
+  outliers: "outliers",
 };
 
 // Stan sekcji widoczny w ustawieniach raportu
