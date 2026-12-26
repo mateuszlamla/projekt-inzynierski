@@ -9,8 +9,8 @@ export function NodeSettingsModal({ node, nodes, edges, updateNodeData, onClose,
     <div className="absolute inset-0 bg-slate-900/40 backdrop-blur-sm z-50 flex items-center justify-center p-4">
       <div
         className={`bg-white rounded-2xl border border-slate-200 shadow-2xl ${
-          settings?.wide ? "w-[780px] max-w-[95vw] max-h-[92vh]" : "w-[440px] max-w-[95vw]"
-        } overflow-hidden flex flex-col animate-in fade-in zoom-in-95 duration-200`}
+          settings?.wide ? "w-[780px] max-w-[95vw]" : "w-[440px] max-w-[95vw]"
+        } max-h-[92vh] overflow-hidden flex flex-col animate-in fade-in zoom-in-95 duration-200`}
       >
         <div
           className={`px-6 py-4 flex items-center justify-between ${node.headerColor} shrink-0`}

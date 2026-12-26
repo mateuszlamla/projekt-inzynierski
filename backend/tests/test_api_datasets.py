@@ -131,3 +131,24 @@ def test_api_transform_code_and_step_editing(client, upload):
 
     assert removed["steps"] == []
     assert removed["total_rows"] == 4
+
+
+def test_view_pages_through_whole_dataset(client, upload):
+    upload()
+
+    page = client.get("/data/view", params={"file_id": "sprzedaz.csv", "offset": 3, "limit": 2})
+
+    assert page.json()["total_rows"] == 4
+    assert len(page.json()["data"]) == 1
+    assert client.get("/data/view", params={"file_id": "x", "offset": -1}).status_code == 422
+
+
+def test_view_and_profile_survive_nan_and_infinity(client, upload):
+    upload(file_name="dziwne.csv", content=b"x\n1.5\nNaN\ninf\n")
+    params = {"file_id": "dziwne.csv"}
+
+    view = client.get("/data/view", params=params)
+    profile = client.get("/data/profile", params=params)
+
+    assert [row["x"] for row in view.json()["data"]] == [1.5, "nan", "inf"]
+    assert profile.status_code == 200
