@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { findSourceNode } from "../src/hooks/useUpstreamDataset.js";
+import { findSourceNode, numericColumnsOf } from "../src/hooks/useUpstreamDataset.js";
 
 const csv = { id: "csv", data: { fileId: "dane.csv", columns: ["a"] } };
 const filter = { id: "filter" };
@@ -36,4 +36,10 @@ test("nie zapętla się na cyklu", () => {
     { source: "filter", target: "chart" },
   ];
   assert.equal(findSourceNode("chart", nodes, connections), filter);
+});
+
+test("wybiera kolumny liczbowe po typie z backendu", () => {
+  const types = { a: "Int64", b: "String", c: "Float64", d: "Boolean", e: "Decimal(precision=10, scale=2)" };
+  assert.deepEqual(numericColumnsOf(Object.keys(types), types), ["a", "c", "e"]);
+  assert.deepEqual(numericColumnsOf(["a", "b"], undefined), ["a", "b"]);
 });

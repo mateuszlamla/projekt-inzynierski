@@ -1,7 +1,12 @@
 from fastapi import APIRouter, Depends
 
 from app.dependencies import get_registry
-from app.schemas.analysis import DescriptiveStatsRequest, LinearRegressionRequest
+from app.schemas.analysis import (
+    CorrelationRequest,
+    DescriptiveStatsRequest,
+    LinearRegressionRequest,
+)
+from app.services.analysis.correlation import correlations
 from app.services.analysis.descriptive_stats import describe
 from app.services.analysis.regression import linear_regression
 from app.services.datasets.registry import DatasetRegistry
@@ -18,6 +23,13 @@ def descriptive_statistics(
     """
     lf = registry.get_lazy_frame(req.file_id)
     return {"status": "success", "file_id": req.file_id, **describe(lf, req.columns)}
+
+
+@router.post("/analysis/correlation")
+def correlation_matrix(req: CorrelationRequest, registry: DatasetRegistry = Depends(get_registry)):
+    """Macierz korelacji Pearsona lub Spearmana z wartościami p dla każdej pary kolumn."""
+    lf = registry.get_lazy_frame(req.file_id)
+    return {"status": "success", **correlations(lf, req.columns, req.method)}
 
 
 @router.post("/ml/linear_regression")

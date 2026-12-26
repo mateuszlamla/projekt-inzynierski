@@ -1,4 +1,5 @@
 import { BarChartSettings } from "./nodes/BarChartSettings";
+import { CorrelationSettings } from "./nodes/CorrelationSettings";
 import { CsvUploadSettings } from "./nodes/CsvUploadSettings";
 import { DataViewSettings } from "./nodes/DataViewSettings";
 import { DescriptiveStatsSettings } from "./nodes/DescriptiveStatsSettings";
@@ -99,6 +100,13 @@ export const NODE_CATEGORIES = [
         inputs: 1,
         outputs: 1,
       },
+      {
+        type: "correlation",
+        label: "Korelacje",
+        icon: "Grid",
+        inputs: 1,
+        outputs: 1,
+      },
     ],
   },
   {
@@ -140,6 +148,7 @@ export const NODE_SETTINGS = {
   line_chart: { component: LineChartSettings, wide: true },
   table_view: { component: DataViewSettings, wide: true },
   descriptive_stats: { component: DescriptiveStatsSettings, wide: true },
+  correlation: { component: CorrelationSettings, wide: true },
   linear_regression: { component: LinearRegressionSettings, wide: true },
   report: { component: ReportSettings, wide: true },
 };

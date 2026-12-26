@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { analysisApi } from "../../../api/analysis";
 import { useUpstreamDataset } from "../../../hooks/useUpstreamDataset";
+import { ColumnPicker } from "./ColumnPicker";
 
 const numberFormat = new Intl.NumberFormat("pl-PL", { maximumFractionDigits: 3 });
 
@@ -42,20 +43,7 @@ export function DescriptiveStatsSettings({
   const [loading, setLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState(null);
 
-  const isSelected = (col) => selectedColumns === null || selectedColumns.includes(col);
-
-  const toggleColumn = (col) => {
-    const current = selectedColumns === null ? columns : selectedColumns;
-    const next = current.includes(col)
-      ? current.filter((c) => c !== col)
-      : columns.filter((c) => c === col || current.includes(c));
-    const value = next.length === columns.length ? null : next;
-    setSelectedColumns(value);
-    updateNodeData?.(node.id, { selectedColumns: value });
-  };
-
-  const selectAll = (all) => {
-    const value = all ? null : [];
+  const changeColumns = (value) => {
     setSelectedColumns(value);
     updateNodeData?.(node.id, { selectedColumns: value });
   };
@@ -95,48 +83,12 @@ export function DescriptiveStatsSettings({
         </div>
       ) : (
         <div className="flex flex-col gap-3">
-          {/* Wybór kolumn */}
-          <div className="space-y-2">
-            <div className="flex items-center justify-between">
-              <label className="text-sm font-semibold text-slate-700">
-                Kolumny do analizy:
-              </label>
-              <div className="flex gap-3 text-xs">
-                <button
-                  onClick={() => selectAll(true)}
-                  className="text-teal-700 hover:underline cursor-pointer"
-                >
-                  Zaznacz wszystkie
-                </button>
-                <button
-                  onClick={() => selectAll(false)}
-                  className="text-slate-500 hover:underline cursor-pointer"
-                >
-                  Odznacz wszystkie
-                </button>
-              </div>
-            </div>
-            <div className="flex flex-wrap gap-2 p-3 bg-white border border-slate-200 rounded-lg max-h-32 overflow-y-auto">
-              {columns.map((col) => (
-                <label
-                  key={col}
-                  className={`flex items-center gap-1.5 px-2.5 py-1 text-xs rounded-full border cursor-pointer transition-colors ${
-                    isSelected(col)
-                      ? "bg-teal-50 border-teal-300 text-teal-800"
-                      : "bg-white border-slate-200 text-slate-500"
-                  }`}
-                >
-                  <input
-                    type="checkbox"
-                    checked={isSelected(col)}
-                    onChange={() => toggleColumn(col)}
-                    className="accent-teal-600"
-                  />
-                  {col}
-                </label>
-              ))}
-            </div>
-          </div>
+          <ColumnPicker
+            label="Kolumny do analizy:"
+            columns={columns}
+            selected={selectedColumns}
+            onChange={changeColumns}
+          />
 
           {errorMsg && (
             <div className="p-3 bg-red-50 text-red-700 text-xs rounded-lg border border-red-200">

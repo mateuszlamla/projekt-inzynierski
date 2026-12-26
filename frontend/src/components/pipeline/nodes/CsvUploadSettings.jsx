@@ -21,6 +21,7 @@ export function CsvUploadSettings({ node, updateNodeData }) {
       updateNodeData(node.id, {
         fileId: data.file_id,
         columns: data.columns,
+        columnTypes: data.column_types,
         status: `Załadowano ${data.rows_count} wierszy`,
       });
 

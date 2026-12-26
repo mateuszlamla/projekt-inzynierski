@@ -9,6 +9,7 @@ export const REPORTABLE_NODE_TYPES = {
   line_chart: "line_chart",
   descriptive_stats: "descriptive",
   linear_regression: "regression",
+  correlation: "correlation",
 };
 
 // Stan sekcji widoczny w ustawieniach raportu
