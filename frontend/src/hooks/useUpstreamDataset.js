@@ -1,4 +1,5 @@
 import { useMemo } from "react";
+import { TRANSFORM_TYPES } from "../components/pipeline/transformNodes.js";
 
 /**
  * Szuka w górę potoku najbliższego węzła z wgranymi danymi (data.fileId), dzięki czemu
@@ -17,11 +18,23 @@ export function findSourceNode(nodeId, nodes, connections) {
 
   // visited chroni przed nieskończoną pętlą, gdy połączenia tworzą cykl
   while (current && !visited.has(current.id)) {
-    if (current.data?.fileId) return current;
+    // Niezastosowana transformacja zatrzymuje szukanie: dane sprzed niej byłyby błędne
+    if (current.data?.fileId || TRANSFORM_TYPES.includes(current.type)) return current;
     visited.add(current.id);
     current = upstreamOf(current.id);
   }
   return directInput;
+}
+
+/** Węzeł z danymi dla każdego wejścia (w kolejności portów) albo null. */
+export function findInputNodes(node, nodes, connections) {
+  return Array.from({ length: node.inputs }, (_, port) => {
+    const connection = connections.find((c) => c.target === node.id && (c.targetPort ?? 0) === port);
+    const input = connection && nodes.find((n) => n.id === connection.source);
+    if (!input) return null;
+    if (input.data?.fileId) return input;
+    return TRANSFORM_TYPES.includes(input.type) ? null : findSourceNode(input.id, nodes, connections);
+  });
 }
 
 // Typy liczbowe Polars, np. Int64, UInt8, Float64, Decimal(precision=10, scale=2)

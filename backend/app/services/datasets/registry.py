@@ -5,7 +5,8 @@ from typing import BinaryIO
 
 import polars as pl
 
-from app.exceptions import DatasetNotFoundError
+from app.exceptions import AppError, DatasetNotFoundError, InvalidRequestError
+from app.services.datasets import transforms
 from app.services.datasets.dataset_manager import DatasetManager
 from app.services.datasets.importers import CsvOptions
 
@@ -51,6 +52,104 @@ class DatasetRegistry:
 
     def _new_id(self, file_name: str) -> str:
         return uuid.uuid4().hex
+
+    def transform(
+        self, operation: dict, source_ids: list[str], target_id: str | None = None
+    ) -> DatasetManager:
+        """
+        Tworzy zbiór pochodny albo przelicza istniejący (target_id), razem ze
+        wszystkim, co od niego zależy.
+        """
+        sources = [self.get(source_id) for source_id in source_ids]
+        target = self._managers.get(target_id) if target_id else None
+        if target is not None:
+            if target.recipe is None:
+                raise InvalidRequestError("Nie można nadpisać wgranego pliku.")
+            if any(self._depends_on(source_id, target.file_id) for source_id in source_ids):
+                raise InvalidRequestError("Zbiór nie może zależeć od samego siebie.")
+        else:
+            file_id = self._new_id(f"{operation['type']}-{len(self._managers)}")
+            target = DatasetManager(file_id, file_id, self.storage_dir)
+
+        self._compute(target, operation, sources)
+        self._managers[target.file_id] = target
+        self.rebuild_dependents(target.file_id)
+        return target
+
+    def _compute(self, target: DatasetManager, operation: dict, sources: list[DatasetManager]):
+        frames = [source.get_lazy_frame() for source in sources]
+        result, operation = transforms.build(operation, frames)
+        try:
+            target.write_result(result)
+        except pl.exceptions.PolarsError as exc:
+            raise InvalidRequestError(f"Nie można wykonać operacji: {exc}") from exc
+        label = transforms.OPERATION_LABELS[operation["type"]]
+        target.file_name = f"{sources[0].file_name} → {label}"
+        target.recipe = {"operation": operation, "sources": [s.file_id for s in sources]}
+        target.warnings = transforms.cast_warnings(operation, frames[0], target.get_lazy_frame())
+        target.save()
+
+    def rebuild_dependents(self, file_id: str):
+        """Przelicza zbiory pochodne po zmianie źródła."""
+        for child in list(self._managers.values()):
+            if not child.recipe or file_id not in child.recipe["sources"]:
+                continue
+            try:
+                sources = [self.get(source_id) for source_id in child.recipe["sources"]]
+                self._compute(child, child.recipe["operation"], sources)
+            except AppError as exc:
+                # Stare dane zostają, a użytkownik dostaje informację dlaczego
+                child.warnings = [f"Nie przeliczono po zmianie źródła: {exc.message}"]
+                child.save()
+                continue
+            self.rebuild_dependents(child.file_id)
+
+    def _depends_on(self, file_id: str, ancestor_id: str) -> bool:
+        if file_id == ancestor_id:
+            return True
+        manager = self._managers.get(file_id)
+        if manager is None or not manager.recipe:
+            return False
+        return any(self._depends_on(s, ancestor_id) for s in manager.recipe["sources"])
+
+    def code_for(self, file_id: str) -> dict:
+        """
+        Kod Polars odtwarzający zbiór. `root_id` to wgrany plik, na którym kod
+        uruchomi się w Sandboxie (None, gdy potrzebne są dwa pliki).
+        """
+        uses_join = False
+
+        def lines(current_id: str) -> tuple[list[str], str]:
+            nonlocal uses_join
+            manager = self.get(current_id)
+            if not manager.recipe:
+                code, root = [], current_id
+            else:
+                operation, sources = manager.recipe["operation"], manager.recipe["sources"]
+                code, root = lines(sources[0])
+                if operation["type"] == "join":
+                    uses_join = True
+                    right_code, right_root = lines(sources[1])
+                    code = [
+                        *self._load_lines("right", right_root, right_code),
+                        *code,
+                    ]
+                code = [*code, transforms.operation_code(operation)]
+            return [*code, *(transforms.operation_code(s) for s in manager.pipeline_steps)], root
+
+        body, root_id = lines(file_id)
+        if uses_join:
+            header = ["import polars as pl", "", *self._load_lines("lf", root_id, [])]
+        else:
+            header = ["import polars as pl", "", "# `lf` to leniwa ramka wybranego zbioru"]
+        code = "\n".join([*header, *body, "", "result = lf.head(50).collect()", "print(result)"])
+        return {"code": code, "root_id": None if uses_join else root_id}
+
+    def _load_lines(self, variable: str, root_id: str, steps: list[str]) -> list[str]:
+        name = self.get(root_id).file_name
+        path = f"{self.storage_dir}/{root_id}.parquet".replace("\\", "/")
+        renamed = [s.replace("lf = lf.", f"{variable} = {variable}.", 1) for s in steps]
+        return [f"# {name}", f"{variable} = pl.scan_parquet({path!r})", *renamed]
 
     def get(self, file_id: str) -> DatasetManager:
         manager = self._managers.get(file_id)

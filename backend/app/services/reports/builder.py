@@ -38,7 +38,19 @@ from app.services.reports.facts import (
     descriptive_facts,
 )
 
-FILTER_OPERATORS = {"eq": "=", "gt": ">", "lt": "<"}
+FILTER_OPERATORS = {
+    "eq": "=",
+    "neq": "≠",
+    "gt": ">",
+    "gte": "≥",
+    "lt": "<",
+    "lte": "≤",
+    "contains": "zawiera",
+    "in": "jest na liście",
+    "not_in": "nie jest na liście",
+    "is_null": "jest puste",
+    "not_null": "nie jest puste",
+}
 
 # Nagłówki sekcji, których nie udało się przeliczyć i nie mają nagłówka od użytkownika
 FALLBACK_HEADINGS = {
@@ -66,17 +78,37 @@ def describe_step(step: dict) -> str:
             return f"Usunięcie wierszy z brakami w kolumnach: {columns}"
         return "Usunięcie wierszy z brakami w dowolnej kolumnie"
     if t == "fill_null":
-        return f"Uzupełnienie braków w kolumnie {p.get('column')} wartością {p.get('value')}"
+        column = p.get("column") or columns
+        how = {"mean": "średnią", "median": "medianą", "mode": "najczęstszą wartością"}.get(
+            p.get("strategy"), f"wartością {p.get('value')}"
+        )
+        return f"Uzupełnienie braków w kolumnie {column} {how}"
     if t == "drop_duplicates":
         if columns:
             return f"Usunięcie duplikatów według kolumn: {columns}"
         return "Usunięcie zduplikowanych wierszy"
     if t == "filter":
         operator = FILTER_OPERATORS.get(p.get("operator"), p.get("operator"))
-        return f"Filtr: {p.get('column')} {operator} {p.get('value')}"
+        value = p.get("value")
+        if isinstance(value, list):
+            value = "; ".join(map(str, value))
+        return f"Filtr: {p.get('column')} {operator}" + ("" if value is None else f" {value}")
     if t == "cast":
         return f"Zmiana typu kolumny {p.get('column')} na {p.get('target_type')}"
+    if t == "join":
+        return f"Połączenie tabel po kolumnach {p.get('left_on')} = {p.get('right_on')}"
     return f"Krok: {t}"
+
+
+def _all_steps(registry: DatasetRegistry, file_id: str) -> list[str]:
+    """Kroki od wgranego pliku (dla połączenia: po lewej gałęzi) do tego zbioru."""
+    manager = registry.get(file_id)
+    before = []
+    if manager.recipe:
+        before = _all_steps(registry, manager.recipe["sources"][0])
+        before.append(describe_step(manager.recipe["operation"]))
+    own = [describe_step(s) for s in manager.pipeline_steps if s.get("enabled", True)]
+    return before + own
 
 
 def _dataset_summary(registry: DatasetRegistry, file_id: str) -> dict:
@@ -86,7 +118,7 @@ def _dataset_summary(registry: DatasetRegistry, file_id: str) -> dict:
         "file_name": manager.file_name,
         "rows": manager.rows_count,
         "columns": len(manager.columns),
-        "steps": [describe_step(s) for s in manager.pipeline_steps if s.get("enabled", True)],
+        "steps": _all_steps(registry, file_id),
     }
 
 
