@@ -129,9 +129,14 @@ def test_regression_section(loaded):
     section = build_report(_report(sections=sections), loaded)["sections"][0]
 
     assert section["heading"] == "Regresja liniowa: sprzedaz względem ilosc"
-    assert section["formula"] == "sprzedaz = 10 · ilosc + 0"
-    assert section["r2"] == pytest.approx(1.0)
-    assert section["samples"] == 3
+    metrics = {m["label"]: m["value"] for m in section["metrics"]}
+    assert section["kind"] == "analysis"
+    assert metrics == {
+        "Równanie": "sprzedaz = 10 · ilosc + 0",
+        "Współczynnik determinacji R²": "1",
+        "Liczba obserwacji": "3",
+    }
+    assert section["tables"][0]["rows"][0][0] == "Nachylenie (ilosc)"
 
 
 def test_failed_section_becomes_error_box(loaded):

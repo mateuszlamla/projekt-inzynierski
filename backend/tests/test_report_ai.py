@@ -164,9 +164,10 @@ def test_chart_and_regression_facts(loaded):
     assert bar_facts["liczba_slupkow"] == "2"
     assert "liczba_punktow" not in bar_facts
     assert {p["x"]: p["y"] for p in bar_facts["punkty"]} == {"Kraków": "400", "Gdańsk": "200"}
-    assert regression_facts["wspolczynnik_kierunkowy"] == "10"
-    assert regression_facts["r2"] == "1"
-    assert regression_facts["liczba_obserwacji"] == "3"
+    assert regression_facts["Równanie"] == "sprzedaz = 10 · ilosc + 0"
+    assert regression_facts["Współczynnik determinacji R²"] == "1"
+    assert regression_facts["Liczba obserwacji"] == "3"
+    assert regression_facts["tabele"][0]["wiersze"][0]["Wartość"] == "10"
 
 
 def test_api_generates_description(client, upload, describer):

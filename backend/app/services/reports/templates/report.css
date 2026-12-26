@@ -127,9 +127,8 @@ h3 {
   break-after: avoid;
 }
 
-/* Wykres i regresja mieszczą się na jednej stronie, więc nie są dzielone */
+/* Wykres mieści się na jednej stronie, więc nie jest dzielony */
 .section--chart,
-.section--regression,
 .section--error {
   break-inside: avoid;
 }
@@ -177,14 +176,6 @@ th {
 
 tr {
   break-inside: avoid;
-}
-
-.formula {
-  margin: 0 0 3mm;
-  padding: 2mm 3mm;
-  background: var(--color-surface);
-  border-left: 2pt solid var(--color-primary);
-  font-weight: bold;
 }
 
 .metrics {
