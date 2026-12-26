@@ -9,19 +9,19 @@ export function filenameFromDisposition(disposition, fallback = "raport.pdf") {
   return plain ? plain[1] : fallback;
 }
 
-// Opisy AI generuje model językowy sekcja po sekcji, co trwa dłużej niż domyślne 30 s klienta
-const REPORT_TIMEOUT_MS = 180_000;
+// Pierwsza odpowiedź lokalnego modelu (Ollama ładuje go do pamięci) trwa dłużej niż
+// domyślne 30 s klienta; backend sam przerywa wywołanie po LLM_TIMEOUT_S
+const AI_DESCRIPTION_TIMEOUT_MS = 120_000;
 
 /**
  * Moduł API: Raporty PDF (Sekcja 3)
- * report: { title, file_id, sections: [{ type, heading?, request | content }] }
+ * report: { title, file_id, sections: [{ type, heading?, request | content, ai_description? }] }
  */
 export const reportsApi = {
   // Ten sam raport co PDF, jako HTML do podglądu w iframe
   getPreview: async (report) => {
     const res = await apiClient.post("/api/reports/preview", report, {
       responseType: "text",
-      timeout: REPORT_TIMEOUT_MS,
     });
     return res.data;
   },
@@ -29,11 +29,18 @@ export const reportsApi = {
   getPdf: async (report) => {
     const res = await apiClient.post("/api/reports/pdf", report, {
       responseType: "blob",
-      timeout: REPORT_TIMEOUT_MS,
     });
     return {
       blob: res.data,
       filename: filenameFromDisposition(res.headers["content-disposition"]),
     };
+  },
+
+  // Opis wyników jednej sekcji: { text, model }; użytkownik może go poprawić przed raportem
+  generateAiDescription: async (body) => {
+    const res = await apiClient.post("/api/reports/ai-description", body, {
+      timeout: AI_DESCRIPTION_TIMEOUT_MS,
+    });
+    return res.data;
   },
 };

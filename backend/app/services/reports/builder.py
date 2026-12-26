@@ -97,7 +97,12 @@ def _bar_chart(section: BarChartSection, registry: DatasetRegistry) -> dict:
         "heading": section.heading or f"Wykres słupkowy: {agg_name} {req.y_col} wg {req.x_col}",
         "image": result["image"],
         "facts": chart_facts(
-            "słupkowy", req.x_col, req.y_col, **result["data"], aggregation=agg_name
+            "słupkowy",
+            req.x_col,
+            req.y_col,
+            **result["data"],
+            aggregation=agg_name,
+            count_key="liczba_slupkow",
         ),
     }
 
@@ -163,19 +168,11 @@ SECTION_BUILDERS: dict[str, Callable[..., dict]] = {
 }
 
 
-def _ai_description(describer: ResultDescriber | None, heading: str, facts: dict) -> dict:
-    if describer is None:
-        return {"model": None, "error": "Opisy AI nie są skonfigurowane."}
-    try:
-        text = describer.describe(heading, facts)
-    except AppError as exc:
-        # Błąd modelu nie usuwa sekcji: wykres lub tabela zostają, a w ramce opisu jest komunikat
-        return {"model": describer.model_name, "error": exc.message}
-    paragraphs = [p.strip() for p in text.split("\n\n") if p.strip()]
-    return {"model": describer.model_name, "paragraphs": paragraphs}
+def _paragraphs(text: str) -> list[str]:
+    return [p.strip() for p in text.split("\n\n") if p.strip()]
 
 
-def _build_section(section, registry: DatasetRegistry, describer: ResultDescriber | None) -> dict:
+def _build_section(section, registry: DatasetRegistry) -> dict:
     try:
         result = SECTION_BUILDERS[section.type](section, registry)
     except (AppError, pl.exceptions.PolarsError) as exc:
@@ -184,25 +181,36 @@ def _build_section(section, registry: DatasetRegistry, describer: ResultDescribe
         heading = section.heading or FALLBACK_HEADINGS[section.type]
         return {"kind": "error", "heading": heading, "message": message}
 
-    # Zestawienie dla modelu jest potrzebne tylko do opisu AI, szablon go nie używa
-    facts = result.pop("facts", None)
-    if getattr(section, "ai_description", False) and facts is not None:
-        result["ai"] = _ai_description(describer, result["heading"], facts)
+    # Zestawienie dla modelu jest potrzebne tylko przy generowaniu opisu, szablon go nie używa
+    result.pop("facts", None)
+    ai = getattr(section, "ai_description", None)
+    if ai is not None:
+        result["ai"] = {"model": ai.model, "edited": ai.edited, "paragraphs": _paragraphs(ai.text)}
     return result
 
 
-def build_report(
-    req: ReportRequest,
-    registry: DatasetRegistry,
-    describer: ResultDescriber | None = None,
-) -> dict:
+def build_report(req: ReportRequest, registry: DatasetRegistry) -> dict:
     """
     Dane do szablonu raportu. Nieznany zbiór w nagłówku zgłasza DatasetNotFoundError (404),
     błąd pojedynczej sekcji trafia do raportu jako komunikat w miejscu tej sekcji.
-    Sekcje z ai_description dostają opis od `describer` (wywołania kolejno, sekcja po sekcji).
+    Opisy AI przychodzą w żądaniu jako gotowy tekst, więc podgląd i PDF zawierają ten sam opis.
     """
     return {
         "title": req.title,
         "dataset": _dataset_summary(registry, req.file_id) if req.file_id else None,
-        "sections": [_build_section(section, registry, describer) for section in req.sections],
+        "sections": [_build_section(section, registry) for section in req.sections],
     }
+
+
+def describe_section(section, registry: DatasetRegistry, describer: ResultDescriber) -> dict:
+    """
+    Opis wyników jednej sekcji do sprawdzenia i poprawienia przez użytkownika przed
+    umieszczeniem w raporcie. Model dostaje tylko zestawienie agregatów z facts.py.
+
+    Raises:
+        AppError: sekcji nie da się przeliczyć (np. nieznana kolumna) albo model nie odpowiedział
+        polars.exceptions.PolarsError: błąd przetwarzania danych sekcji
+    """
+    result = SECTION_BUILDERS[section.type](section, registry)
+    text = describer.describe(result["heading"], result["facts"])
+    return {"text": text, "model": describer.model_name}

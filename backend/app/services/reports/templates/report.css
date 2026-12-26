@@ -229,10 +229,6 @@ tr {
   color: var(--color-ai);
 }
 
-.ai-error {
-  color: var(--color-error);
-}
-
 /* Podgląd w przeglądarce: kartka A4 na szarym tle (przy druku i w PDF ignorowane) */
 @media screen {
   html {

@@ -1,14 +1,19 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { reportsApi } from "../../../api/reports";
 import {
+  AI_STATUS,
   SECTION_STATUS,
+  aiDescriptionRequest,
+  aiStatus,
   buildReportRequest,
   connectedNodes,
+  isAiEdited,
+  itemsMissingAi,
   moveItem,
   newTextItem,
   sectionStatus,
   syncReportItems,
-  usesAiDescriptions,
+  withGeneratedDescription,
 } from "../reportSections";
 
 const STATUS_BADGES = {
@@ -61,6 +66,71 @@ function MoveButtons({ index, count, onMove }) {
   );
 }
 
+/**
+ * Opis AI sekcji: generowanie przez model, edycja tekstu i ostrzeżenie, gdy wynik węzła
+ * zmienił się po wygenerowaniu. Do raportu trafia dokładnie tekst z pola.
+ */
+function AiDescriptionEditor({ item, sectionReady, status, busy, error, onGenerate, onChange }) {
+  const generated = item.aiGeneratedText != null;
+  const edited = isAiEdited(item);
+
+  if (!sectionReady) {
+    return (
+      <p className="text-xs text-slate-500">
+        Opis AI można wygenerować po obliczeniu wyniku w tym węźle.
+      </p>
+    );
+  }
+
+  return (
+    <div className="space-y-1.5 p-2.5 bg-violet-50 border border-violet-200 rounded-lg">
+      {generated && (
+        <textarea
+          value={item.aiText ?? ""}
+          rows={4}
+          disabled={busy}
+          maxLength={5000}
+          placeholder="Pusty opis nie trafi do raportu."
+          onChange={(e) => onChange({ aiText: e.target.value })}
+          className="w-full px-2.5 py-1.5 text-sm border border-violet-200 rounded bg-white focus:outline-none focus:ring-2 focus:ring-violet-500 disabled:opacity-60"
+        />
+      )}
+
+      {status === AI_STATUS.STALE && (
+        <p className="text-xs text-amber-700">
+          Wynik węzła zmienił się po wygenerowaniu opisu. Wygeneruj go ponownie, żeby pasował do
+          danych.
+        </p>
+      )}
+      {error && <p className="text-xs text-red-700">{error}</p>}
+
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
+        <button
+          onClick={onGenerate}
+          disabled={busy}
+          className="font-semibold text-violet-700 hover:underline cursor-pointer disabled:opacity-50 disabled:cursor-wait"
+        >
+          {busy ? "Generowanie opisu..." : generated ? "Wygeneruj ponownie" : "Wygeneruj opis"}
+        </button>
+        {edited && !busy && (
+          <button
+            onClick={() => onChange({ aiText: item.aiGeneratedText })}
+            className="text-violet-700 hover:underline cursor-pointer"
+          >
+            Przywróć wersję z modelu
+          </button>
+        )}
+        {generated && (
+          <span className="text-violet-600/80">
+            Model: {item.aiModel}
+            {edited && " · poprawiony"}
+          </span>
+        )}
+      </div>
+    </div>
+  );
+}
+
 export function ReportSettings({ node, connections, nodes, updateNodeData }) {
   // Pusty tytuł oznacza tytuł domyślny z nazwą zbioru danych (widoczny jako podpowiedź w polu)
   const [title, setTitle] = useState(node.data?.title || "");
@@ -68,13 +138,25 @@ export function ReportSettings({ node, connections, nodes, updateNodeData }) {
   const [previewHtml, setPreviewHtml] = useState(null);
   const [loading, setLoading] = useState(null); // "preview" | "pdf" | null
   const [errorMsg, setErrorMsg] = useState(null);
+  // Opisy AI w trakcie generowania i błędy generowania, według klucza pozycji
+  const [aiBusy, setAiBusy] = useState({});
+  const [aiErrors, setAiErrors] = useState({});
 
   const connected = connectedNodes(node.id, nodes, connections);
   const items = syncReportItems(savedItems, connected);
   const request = buildReportRequest(title, items, nodes);
-  const withAi = usesAiDescriptions(request);
+  const missingAi = itemsMissingAi(items, nodes);
+  const anyAiBusy = Object.keys(aiBusy).length > 0;
+
+  // Aktualne pozycje dla generowania opisów: odpowiedź modelu przychodzi po kilku sekundach,
+  // a w tym czasie użytkownik mógł zmienić inne sekcje
+  const itemsRef = useRef(items);
+  useEffect(() => {
+    itemsRef.current = items;
+  });
 
   const saveItems = (nextItems) => {
+    itemsRef.current = nextItems;
     setSavedItems(nextItems);
     setPreviewHtml(null);
     updateNodeData?.(node.id, { reportItems: nextItems });
@@ -84,6 +166,46 @@ export function ReportSettings({ node, connections, nodes, updateNodeData }) {
     saveItems(items.map((item) => (item.key === key ? { ...item, ...changes } : item)));
 
   const addText = () => saveItems([...items, newTextItem(items)]);
+
+  const generateAi = async (key) => {
+    const item = itemsRef.current.find((i) => i.key === key);
+    const sourceNode = nodes.find((n) => n.id === item?.nodeId);
+    if (!item || !sourceNode) return;
+
+    setAiBusy((busy) => ({ ...busy, [key]: true }));
+    setAiErrors((errors) => ({ ...errors, [key]: null }));
+    try {
+      const result = await reportsApi.generateAiDescription(aiDescriptionRequest(sourceNode));
+      const changes = withGeneratedDescription(sourceNode, result);
+      saveItems(itemsRef.current.map((i) => (i.key === key ? { ...i, ...changes } : i)));
+    } catch (error) {
+      console.error("Błąd generowania opisu AI:", error);
+      setAiErrors((errors) => ({
+        ...errors,
+        [key]: error.message || "Nie udało się wygenerować opisu.",
+      }));
+    } finally {
+      setAiBusy((busy) => {
+        const next = { ...busy };
+        delete next[key];
+        return next;
+      });
+    }
+  };
+
+  const regenerateAi = (item) => {
+    if (isAiEdited(item) && !window.confirm("Nowy opis zastąpi Twoje poprawki. Kontynuować?")) {
+      return;
+    }
+    generateAi(item.key);
+  };
+
+  // Kolejno, żeby nie wysyłać do modelu kilku zapytań naraz
+  const generateMissingAi = async () => {
+    for (const item of missingAi) {
+      await generateAi(item.key);
+    }
+  };
 
   const changeTitle = (value) => {
     setTitle(value);
@@ -181,46 +303,77 @@ export function ReportSettings({ node, connections, nodes, updateNodeData }) {
               const sourceNode = nodes.find((n) => n.id === item.nodeId);
               const status = sectionStatus(sourceNode);
               const badge = STATUS_BADGES[status];
+              const showAiEditor =
+                item.aiDescription && item.include && status !== SECTION_STATUS.UNSUPPORTED;
               return (
                 <li
                   key={item.key}
-                  className="flex items-center gap-2 p-3 bg-white border border-slate-200 rounded-lg"
+                  className="p-3 bg-white border border-slate-200 rounded-lg space-y-2"
                 >
-                  <MoveButtons index={index} count={items.length} onMove={(i, o) => saveItems(moveItem(items, i, o))} />
-                  <label className="flex flex-1 items-center gap-2 text-sm text-slate-700 cursor-pointer">
-                    <input
-                      type="checkbox"
-                      checked={item.include && status !== SECTION_STATUS.UNSUPPORTED}
-                      disabled={status === SECTION_STATUS.UNSUPPORTED}
-                      onChange={(e) => updateItem(item.key, { include: e.target.checked })}
-                      className="accent-rose-600"
-                    />
-                    {sourceNode.label}
-                  </label>
-                  {status !== SECTION_STATUS.UNSUPPORTED && (
-                    <label
-                      className="flex items-center gap-1.5 text-xs text-violet-700 cursor-pointer"
-                      title="Krótki opis wyników wygenerowany przez model językowy"
-                    >
+                  <div className="flex items-center gap-2">
+                    <MoveButtons index={index} count={items.length} onMove={(i, o) => saveItems(moveItem(items, i, o))} />
+                    <label className="flex flex-1 items-center gap-2 text-sm text-slate-700 cursor-pointer">
                       <input
                         type="checkbox"
-                        checked={Boolean(item.aiDescription)}
-                        disabled={!item.include}
-                        onChange={(e) => updateItem(item.key, { aiDescription: e.target.checked })}
-                        className="accent-violet-600"
+                        checked={item.include && status !== SECTION_STATUS.UNSUPPORTED}
+                        disabled={status === SECTION_STATUS.UNSUPPORTED}
+                        onChange={(e) => updateItem(item.key, { include: e.target.checked })}
+                        className="accent-rose-600"
                       />
-                      Opis AI
+                      {sourceNode.label}
                     </label>
+                    {status !== SECTION_STATUS.UNSUPPORTED && (
+                      <label
+                        className="flex items-center gap-1.5 text-xs text-violet-700 cursor-pointer"
+                        title="Krótki opis wyników wygenerowany przez model językowy"
+                      >
+                        <input
+                          type="checkbox"
+                          checked={Boolean(item.aiDescription)}
+                          disabled={!item.include}
+                          onChange={(e) => updateItem(item.key, { aiDescription: e.target.checked })}
+                          className="accent-violet-600"
+                        />
+                        Opis AI
+                      </label>
+                    )}
+                    <span className={`text-[11px] px-2 py-0.5 rounded-full font-medium ${badge.className}`}>
+                      {badge.label}
+                    </span>
+                  </div>
+                  {showAiEditor && (
+                    <AiDescriptionEditor
+                      item={item}
+                      sectionReady={status === SECTION_STATUS.READY}
+                      status={aiStatus(item, sourceNode)}
+                      busy={Boolean(aiBusy[item.key])}
+                      error={aiErrors[item.key]}
+                      onGenerate={() => regenerateAi(item)}
+                      onChange={(changes) => updateItem(item.key, changes)}
+                    />
                   )}
-                  <span className={`text-[11px] px-2 py-0.5 rounded-full font-medium ${badge.className}`}>
-                    {badge.label}
-                  </span>
                 </li>
               );
             })}
           </ul>
         )}
       </div>
+
+      {missingAi.length > 0 && (
+        <div className="flex items-center justify-between gap-3 p-3 bg-violet-50 text-violet-800 text-xs rounded-lg border border-violet-200">
+          <span>
+            Sekcje z włączonym opisem AI bez tekstu: {missingAi.length}. Bez opisu trafią do
+            raportu same wyniki.
+          </span>
+          <button
+            onClick={generateMissingAi}
+            disabled={anyAiBusy}
+            className="shrink-0 px-3 py-1.5 bg-violet-600 hover:bg-violet-700 disabled:bg-violet-300 text-white font-semibold rounded-lg cursor-pointer disabled:cursor-wait"
+          >
+            {anyAiBusy ? "Generowanie..." : "Wygeneruj opisy"}
+          </button>
+        </div>
+      )}
 
       {errorMsg && (
         <div className="p-3 bg-red-50 text-red-700 text-xs rounded-lg border border-red-200">
@@ -244,10 +397,10 @@ export function ReportSettings({ node, connections, nodes, updateNodeData }) {
           {loading === "pdf" ? "Generowanie PDF..." : "Pobierz PDF"}
         </button>
       </div>
-      {withAi && (
+      {request.sections.some((s) => s.ai_description) && (
         <p className="text-xs text-violet-700 -mt-2">
-          Opisy AI generuje model językowy. Pierwszy raport po uruchomieniu modelu może potrwać
-          około minuty, kolejne kilka sekund na sekcję.
+          Opisy AI generuje model językowy i może się w nich pomylić. Sprawdź je i popraw przed
+          udostępnieniem raportu.
         </p>
       )}
       {request.sections.length === 0 && items.length > 0 && (
