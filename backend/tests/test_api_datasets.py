@@ -102,3 +102,32 @@ def test_invalid_step_returns_422_and_keeps_preview(client, upload):
     assert "sprzedaz" in res.json()["detail"]
     assert view.status_code == 200
     assert view.json()["steps"] == []
+
+
+def test_api_transform_code_and_step_editing(client, upload):
+    upload()
+
+    body = client.post(
+        "/data/pipeline/transform",
+        json={
+            "operation": {
+                "type": "filter",
+                "params": {"column": "sprzedaz", "operator": "gt", "value": "150"},
+            },
+            "source_ids": ["sprzedaz.csv"],
+        },
+    ).json()
+    assert body["rows_count"] == 2
+    assert "lf.filter" in client.get("/data/pipeline/code", params=body).json()["code"]
+
+    added = client.post(
+        "/data/pipeline/add",
+        json={"file_id": "sprzedaz.csv", "step_type": "drop_nulls", "params": {}},
+    ).json()
+    step_id = added["steps"][0]["step_id"]
+    removed = client.delete(
+        f"/data/pipeline/steps/{step_id}", params={"file_id": "sprzedaz.csv"}
+    ).json()
+
+    assert removed["steps"] == []
+    assert removed["total_rows"] == 4

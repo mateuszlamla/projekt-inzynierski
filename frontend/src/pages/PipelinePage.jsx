@@ -117,7 +117,7 @@ export default function PipelinePage() {
     });
   };
 
-  const finishConnection = (e, nodeId, isInput) => {
+  const finishConnection = (e, nodeId, isInput, portIndex) => {
     e.stopPropagation();
     if (!connecting) return;
     if (connecting.nodeId === nodeId || connecting.isInput === isInput) {
@@ -128,7 +128,8 @@ export default function PipelinePage() {
     const source = connecting.isInput ? nodeId : connecting.nodeId;
     const target = connecting.isInput ? connecting.nodeId : nodeId;
 
-    addEdge({ id: `edge_${source}_${target}`, source, target });
+    const targetPort = connecting.isInput ? connecting.portIndex : portIndex;
+    addEdge({ id: `edge_${source}_${target}_${targetPort}`, source, target, targetPort });
     setConnecting(null);
   };
 

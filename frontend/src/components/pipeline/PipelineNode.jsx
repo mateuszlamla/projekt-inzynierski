@@ -19,7 +19,11 @@ export function PipelineNode({
         width: NODE_WIDTH,
       }}
       className={`bg-white rounded-xl shadow-md border-2 ${
-        isActive ? "border-blue-500 shadow-blue-200 shadow-xl" : "border-slate-200"
+        node.data?.error
+          ? "border-rose-500"
+          : isActive
+            ? "border-blue-500 shadow-blue-200 shadow-xl"
+            : "border-slate-200"
       } flex flex-col z-10 transition-shadow`}
       onDoubleClick={(e) => onDoubleClick(e, node)}
     >
@@ -35,8 +39,16 @@ export function PipelineNode({
       </div>
 
       <div className="p-3 relative h-12 bg-white rounded-b-lg">
-        <div className="text-xs text-slate-400 text-center mt-1">
-          2x klik by skonfigurować
+        <div
+          className={`text-xs text-center mt-1 truncate ${
+            node.data?.error ? "text-rose-600" : "text-slate-400"
+          }`}
+          title={node.data?.error ?? undefined}
+        >
+          {node.data?.error ??
+            (node.data?.rowsCount != null
+              ? `${node.data.rowsCount.toLocaleString()} wierszy`
+              : "2x klik by skonfigurować")}
         </div>
 
         {Array.from({ length: node.inputs }).map((_, idx) => (

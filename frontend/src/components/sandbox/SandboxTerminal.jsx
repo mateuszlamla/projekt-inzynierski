@@ -126,7 +126,7 @@ export function SandboxTerminal({
           {!isRunning && !result && (
             <div className="text-slate-500">
               [Sandbox Status]: Środowisko kontenerowe gotowe (CPU: 1.0, RAM:
-              512 MB, Timeout: 8.0 s, Sieć: Odcięta).
+              4 GB, Timeout: 8.0 s, Sieć: Odcięta).
               <br />
               Kliknij „Uruchom skrypt”, aby wykonać kod Pythona.
             </div>

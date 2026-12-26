@@ -3,10 +3,10 @@ import { CorrelationSettings } from "./nodes/CorrelationSettings";
 import { CsvUploadSettings } from "./nodes/CsvUploadSettings";
 import { DataViewSettings } from "./nodes/DataViewSettings";
 import { DescriptiveStatsSettings } from "./nodes/DescriptiveStatsSettings";
-import { FilterSettings } from "./nodes/FilterSettings";
 import { LineChartSettings } from "./nodes/LineChartSettings";
 import { LinearRegressionSettings } from "./nodes/LinearRegressionSettings";
 import { ReportSettings } from "./nodes/ReportSettings";
+import { TransformSettings } from "./nodes/TransformSettings";
 
 /**
  * Rejestr węzłów potoku. Dodanie nowego węzła: wpis w NODE_CATEGORIES (paleta)
@@ -39,6 +39,27 @@ export const NODE_CATEGORIES = [
       {
         type: "filter",
         label: "Filtruj",
+        icon: "Filter",
+        inputs: 1,
+        outputs: 1,
+      },
+      {
+        type: "drop_duplicates",
+        label: "Usuń duplikaty",
+        icon: "Filter",
+        inputs: 1,
+        outputs: 1,
+      },
+      {
+        type: "fill_null",
+        label: "Uzupełnij braki",
+        icon: "Filter",
+        inputs: 1,
+        outputs: 1,
+      },
+      {
+        type: "cast",
+        label: "Zmień typ",
         icon: "Filter",
         inputs: 1,
         outputs: 1,
@@ -136,7 +157,11 @@ export const NODE_CATEGORIES = [
 // Okno konfiguracji węzła: komponent ustawień i szerokość okna (wide dla wykresów i analiz)
 export const NODE_SETTINGS = {
   csv: { component: CsvUploadSettings },
-  filter: { component: FilterSettings },
+  filter: { component: TransformSettings },
+  drop_duplicates: { component: TransformSettings },
+  fill_null: { component: TransformSettings },
+  cast: { component: TransformSettings },
+  combine: { component: TransformSettings },
   bar_chart: { component: BarChartSettings, wide: true },
   line_chart: { component: LineChartSettings, wide: true },
   table_view: { component: DataViewSettings, wide: true },

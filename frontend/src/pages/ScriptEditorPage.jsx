@@ -287,7 +287,7 @@ export default function ScriptEditorPage() {
               Docker Izolowany
             </span>
             <span className="text-[10px] bg-slate-800 text-slate-400 px-2 py-0.5 rounded-full font-mono">
-              Limit: 512MB RAM • Timeout: 8s
+              Limit: 4GB RAM • Timeout: 8s
             </span>
             {handoffTitle && (
               <span className="text-[10px] bg-purple-500/20 text-purple-300 border border-purple-500/30 px-2 py-0.5 rounded-full font-semibold">

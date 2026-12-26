@@ -6,7 +6,7 @@ from typing import BinaryIO
 
 import polars as pl
 
-from app.exceptions import InvalidRequestError
+from app.exceptions import InvalidRequestError, ResourceNotFoundError
 from app.services.datasets.importers import (
     CHUNK_SIZE,
     SUPPORTED_SOURCE_TYPES,
@@ -34,6 +34,8 @@ class DatasetManager:
         self.columns: dict[str, str] = {}
         self.pipeline_steps: list[dict] = []
         self.warnings: list[str] = []
+        # Dla zbioru pochodnego: {"operation": {...}, "sources": [file_id, ...]}
+        self.recipe: dict | None = None
 
     def load_file(self, source: bytes | BinaryIO, options: CsvOptions | None = None):
         """Zapisuje wgrany plik na dysk kawałkami i konwertuje go do Parquet."""
@@ -66,6 +68,20 @@ class DatasetManager:
         self._refresh_metadata()
         self.save()
 
+    def write_result(self, lf: pl.LazyFrame):
+        """Zapisuje wynik transformacji; poprzednia wersja znika dopiero po sukcesie."""
+        os.makedirs(self.storage_dir, exist_ok=True)
+        temp_parquet = os.path.join(self.storage_dir, f".{self.file_id}.tmp")
+        try:
+            lf.sink_parquet(temp_parquet)
+            os.replace(temp_parquet, self.parquet_path)
+        finally:
+            if os.path.exists(temp_parquet):
+                os.remove(temp_parquet)
+        # Kroki dopisane do starej wersji nie dotyczą nowego wyniku
+        self.pipeline_steps = []
+        self._refresh_metadata()
+
     @classmethod
     def restore(cls, file_id: str, storage_dir: str) -> "DatasetManager":
         """Odtwarza zbiór zapisany przed restartem serwera."""
@@ -78,6 +94,7 @@ class DatasetManager:
             manager.columns = saved["columns"]
             manager.pipeline_steps = saved["steps"]
             manager.warnings = saved["warnings"]
+            manager.recipe = saved.get("recipe")
         else:
             # Pliki sprzed wprowadzenia opisu: identyfikatorem była nazwa pliku
             manager._refresh_metadata()
@@ -93,6 +110,7 @@ class DatasetManager:
                     "columns": self.columns,
                     "steps": self.pipeline_steps,
                     "warnings": self.warnings,
+                    "recipe": self.recipe,
                 },
                 f,
                 ensure_ascii=False,
@@ -114,8 +132,35 @@ class DatasetManager:
             "params": params,
         }
         # Krok trafia na listę dopiero, gdy da się go wykonać na danych
-        validate_step(self.get_lazy_frame(), step)
-        self.pipeline_steps.append(step)
+        step = validate_step(self.get_lazy_frame(), step)
+        self._replace_steps([*self.pipeline_steps, step])
+
+    def update_step(self, step_id: str, params: dict):
+        index = self._step_index(step_id)
+        steps = list(self.pipeline_steps)
+        steps[index] = {**steps[index], "params": params}
+        self._replace_steps(steps)
+
+    def remove_step(self, step_id: str):
+        index = self._step_index(step_id)
+        self._replace_steps(self.pipeline_steps[:index] + self.pipeline_steps[index + 1 :])
+
+    def _step_index(self, step_id: str) -> int:
+        for index, step in enumerate(self.pipeline_steps):
+            if step["step_id"] == step_id:
+                return index
+        raise ResourceNotFoundError(f"Nie ma kroku '{step_id}'.")
+
+    def _replace_steps(self, steps: list[dict]):
+        """Sprawdza cały ciąg kroków i zapisuje go tylko, gdy każdy da się wykonać."""
+        lf = pl.scan_parquet(self.parquet_path, glob=False)
+        checked = []
+        for step in steps:
+            if step.get("enabled", True):
+                step = validate_step(lf, step)
+                lf = apply_step(lf, step)
+            checked.append(step)
+        self.pipeline_steps = checked
         self._refresh_metadata()
         self.save()
 
@@ -141,6 +186,8 @@ class DatasetManager:
             "columns": list(self.columns.keys()),
             "column_types": self.columns,
             "rows_count": self.rows_count,
+            "sources": self.recipe["sources"] if self.recipe else [],
+            "warnings": self.warnings,
         }
 
     def get_profile(self) -> dict:

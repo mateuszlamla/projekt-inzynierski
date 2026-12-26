@@ -41,12 +41,36 @@ export const usePipelineStore = create((set) => ({
 
   addEdge: (edge) =>
     set((state) => {
-      const exists = state.edges.some(
-        (e) => e.source === edge.source && e.target === edge.target,
+      // Raport przyjmuje wiele połączeń; pozostałe porty mają jedno, więc nowe je zastępuje
+      const target = state.nodes.find((n) => n.id === edge.target);
+      const kept = state.edges.filter(
+        (e) =>
+          e.id !== edge.id &&
+          (target?.type === "report" ||
+            e.target !== edge.target ||
+            (e.targetPort ?? 0) !== (edge.targetPort ?? 0)),
       );
-      if (exists) return state;
-      return { edges: [...state.edges, edge] };
+      return { edges: [...kept, edge] };
     }),
+
+  // Kolumny, liczba wierszy i ostrzeżenia węzłów po przeliczeniu na serwerze
+  syncDatasets: (datasets) =>
+    set((state) => ({
+      nodes: state.nodes.map((n) => {
+        const dataset = datasets.find((d) => d.file_id === n.data?.fileId);
+        if (!dataset) return n;
+        return {
+          ...n,
+          data: {
+            ...n.data,
+            columns: dataset.columns,
+            columnTypes: dataset.column_types,
+            rowsCount: dataset.rows_count,
+            warnings: dataset.warnings,
+          },
+        };
+      }),
+    })),
 
   deleteEdge: (edgeId) =>
     set((state) => ({
