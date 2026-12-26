@@ -2,7 +2,11 @@ from typing import Annotated, Literal
 
 from pydantic import BaseModel, Field, StringConstraints
 
-from app.schemas.analysis import DescriptiveStatsRequest, LinearRegressionRequest
+from app.schemas.analysis import (
+    CorrelationRequest,
+    DescriptiveStatsRequest,
+    LinearRegressionRequest,
+)
 from app.schemas.charts import BarChartRequest, LineChartRequest
 
 ReportTitle = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200)]
@@ -62,14 +66,28 @@ class RegressionSection(ResultSection):
     request: LinearRegressionRequest
 
 
+class CorrelationSection(ResultSection):
+    type: Literal["correlation"]
+    request: CorrelationRequest
+
+
 ReportSection = Annotated[
-    TextSection | BarChartSection | LineChartSection | DescriptiveSection | RegressionSection,
+    TextSection
+    | BarChartSection
+    | LineChartSection
+    | DescriptiveSection
+    | RegressionSection
+    | CorrelationSection,
     Field(discriminator="type"),
 ]
 
 
 ResultReportSection = Annotated[
-    BarChartSection | LineChartSection | DescriptiveSection | RegressionSection,
+    BarChartSection
+    | LineChartSection
+    | DescriptiveSection
+    | RegressionSection
+    | CorrelationSection,
     Field(discriminator="type"),
 ]
 

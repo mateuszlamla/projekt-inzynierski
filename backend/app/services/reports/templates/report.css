@@ -194,6 +194,30 @@ tr {
   margin: 0 0 4mm;
 }
 
+/* Wynik analizy statystycznej: interpretacja, metryki, tabele, zastrzeżenia, wykres */
+.interpretation {
+  margin: 0 0 4mm;
+  padding: 2mm 3mm;
+  background: var(--color-surface);
+  border-left: 2pt solid var(--color-primary);
+}
+
+.section--analysis .chart {
+  margin-top: 4mm;
+  break-inside: avoid;
+}
+
+.section--analysis .chart img {
+  max-height: 130mm;
+}
+
+.warnings {
+  margin: 3mm 0 0;
+  padding-left: 5mm;
+  font-size: 8pt;
+  color: var(--color-muted);
+}
+
 .error-box {
   padding: 3mm 4mm;
   background: var(--color-error-surface);

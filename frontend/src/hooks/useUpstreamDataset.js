@@ -24,13 +24,23 @@ export function findSourceNode(nodeId, nodes, connections) {
   return directInput;
 }
 
+// Typy liczbowe Polars, np. Int64, UInt8, Float64, Decimal(precision=10, scale=2)
+const NUMERIC_TYPE = /^(U?Int\d+|Float\d+|Decimal)/;
+
+// Bez informacji o typach zwraca wszystkie kolumny, a poprawność sprawdza backend
+export function numericColumnsOf(columns, columnTypes) {
+  return columnTypes ? columns.filter((c) => NUMERIC_TYPE.test(columnTypes[c])) : columns;
+}
+
 export function useUpstreamDataset(node, nodes, connections) {
   return useMemo(() => {
     const sourceNode = findSourceNode(node.id, nodes, connections);
+    const columns = sourceNode?.data?.columns || [];
     return {
       sourceNode,
       fileId: sourceNode?.data?.fileId,
-      columns: sourceNode?.data?.columns || [],
+      columns,
+      numericColumns: numericColumnsOf(columns, sourceNode?.data?.columnTypes),
     };
   }, [node.id, nodes, connections]);
 }

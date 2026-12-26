@@ -82,3 +82,19 @@ def regression_facts(x_col: str, y_col: str, result: dict) -> dict:
             "liczba_obserwacji": result["samples_count"],
         }
     )
+
+
+def analysis_facts(result: dict) -> dict:
+    """Metryki, tabele i interpretacja analizy; wartości są już sformatowane po polsku."""
+    return {
+        **{m["label"]: m["value"] for m in result["metrics"]},
+        "tabele": [
+            {
+                "tytul": t["title"],
+                "wiersze": [dict(zip(t["headers"], row, strict=True)) for row in t["rows"]],
+            }
+            for t in result["tables"]
+        ],
+        "interpretacja": result["interpretation"],
+        "zastrzezenia": result["warnings"],
+    }

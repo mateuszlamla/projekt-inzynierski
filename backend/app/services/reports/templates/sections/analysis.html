@@ -1,0 +1,37 @@
+<p class="interpretation">{{ section.interpretation }}</p>
+<dl class="metrics">
+  {% for metric in section.metrics %}
+  <div><dt>{{ metric.label }}</dt><dd>{{ metric.value }}</dd></div>
+  {% endfor %}
+</dl>
+{% for table in section.tables %}
+<h3>{{ table.title }}</h3>
+<table>
+  <thead>
+    <tr>
+      {% for header in table.headers %}
+      <th{% if not loop.first %} class="num"{% endif %}>{{ header }}</th>
+      {% endfor %}
+    </tr>
+  </thead>
+  <tbody>
+    {% for row in table.rows %}
+    <tr>
+      {% for cell in row %}
+      <td{% if not loop.first %} class="num"{% endif %}>{{ cell }}</td>
+      {% endfor %}
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+{% endfor %}
+{% if section.warnings %}
+<ul class="warnings">
+  {% for warning in section.warnings %}
+  <li>{{ warning }}</li>
+  {% endfor %}
+</ul>
+{% endif %}
+<figure class="chart">
+  <img src="data:image/png;base64,{{ section.image }}" alt="{{ section.heading }}">
+</figure>

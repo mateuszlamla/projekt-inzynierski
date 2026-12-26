@@ -10,6 +10,7 @@ import polars as pl
 from app.exceptions import AppError, DatasetNotFoundError
 from app.schemas.reports import (
     BarChartSection,
+    CorrelationSection,
     DescriptiveSection,
     LineChartSection,
     RegressionSection,
@@ -17,6 +18,7 @@ from app.schemas.reports import (
     TextSection,
 )
 from app.services.ai.base import ResultDescriber
+from app.services.analysis.correlation import METHODS, correlations
 from app.services.analysis.descriptive_stats import describe
 from app.services.analysis.regression import linear_regression
 from app.services.charts.aggregation import AGGREGATION_LABELS
@@ -24,7 +26,12 @@ from app.services.charts.bar_chart import build_bar_chart
 from app.services.charts.line_chart import build_line_chart
 from app.services.datasets.registry import DatasetRegistry
 from app.services.formatting import format_number
-from app.services.reports.facts import chart_facts, descriptive_facts, regression_facts
+from app.services.reports.facts import (
+    analysis_facts,
+    chart_facts,
+    descriptive_facts,
+    regression_facts,
+)
 
 FILTER_OPERATORS = {"eq": "=", "gt": ">", "lt": "<"}
 
@@ -35,6 +42,7 @@ FALLBACK_HEADINGS = {
     "line_chart": "Wykres liniowy",
     "descriptive": "Statystyki opisowe",
     "regression": "Regresja liniowa",
+    "correlation": "Korelacje",
 }
 
 
@@ -159,12 +167,31 @@ def _regression(section: RegressionSection, registry: DatasetRegistry) -> dict:
     }
 
 
+def _analysis(heading: str, result: dict) -> dict:
+    """Sekcja analizy w postaci opisanej w services/analysis/common.py."""
+    return {
+        "kind": "analysis",
+        "heading": heading,
+        **{
+            key: result[key] for key in ("interpretation", "metrics", "tables", "warnings", "image")
+        },
+        "facts": analysis_facts(result),
+    }
+
+
+def _correlation(section: CorrelationSection, registry: DatasetRegistry) -> dict:
+    req = section.request
+    result = correlations(registry.get_lazy_frame(req.file_id), req.columns, req.method)
+    return _analysis(section.heading or f"Korelacje {METHODS[req.method]}", result)
+
+
 SECTION_BUILDERS: dict[str, Callable[..., dict]] = {
     "text": _text,
     "bar_chart": _bar_chart,
     "line_chart": _line_chart,
     "descriptive": _descriptive,
     "regression": _regression,
+    "correlation": _correlation,
 }
 
 
