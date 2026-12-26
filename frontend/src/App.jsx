@@ -17,7 +17,7 @@ export default function App() {
 
   return (
     <BrowserRouter>
-      <div className="flex flex-col h-screen w-screen overflow-hidden bg-slate-100 font-sans">
+      <div className="flex flex-col h-screen w-screen overflow-hidden bg-page font-sans">
         <Navbar />
         <main className="flex-1 overflow-hidden relative">
           <Routes>
