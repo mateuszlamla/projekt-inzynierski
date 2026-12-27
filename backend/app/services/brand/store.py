@@ -7,11 +7,11 @@ from datetime import UTC, datetime
 
 @dataclass(frozen=True)
 class Brand:
-    """Marka klienta. Wartości domyślne to dotychczasowy wygląd raportu."""
+    """Marka klienta. Pusty tekst oznacza wartość domyślną aplikacji lub raportu."""
 
     name: str = ""
-    primary_color: str = "#0f766e"
-    font: str = "dejavu-sans"
+    primary_color: str = ""
+    font: str = ""
     logo: bytes | None = None
     logo_type: str | None = None
     updated_at: str = ""

@@ -1,6 +1,7 @@
 import { rowsLabel } from "../../utils/rowsLabel";
 import { NavLink } from "react-router-dom";
 import { useDatasetStore } from "../../store/useDatasetStore";
+import { BrandLogo, BrandName } from "../brand/BrandMark";
 import { useThemeStore } from "../../store/useThemeStore";
 
 function ThemeToggle() {
@@ -86,13 +87,9 @@ export function Navbar() {
     <header className="h-14 bg-slate-950 text-slate-100 border-b border-slate-800 flex items-center justify-between px-5 shrink-0 z-30 select-none shadow-md">
       {/* Brand / Logo */}
       <div className="flex items-center gap-3">
-        <div className="w-8 h-8 rounded-lg bg-gradient-to-tr from-blue-600 to-purple-600 flex items-center justify-center font-black text-white text-sm shadow-md shadow-blue-500/20">
-          DF
-        </div>
+        <BrandLogo />
         <div>
-          <span className="font-extrabold text-sm tracking-tight text-white flex items-center gap-1.5">
-            DataFlow <span className="text-purple-400 font-medium text-xs">Builder</span>
-          </span>
+          <BrandName />
           <div className="text-[10px] text-slate-400 leading-none">Platforma Wizualizacji & Analizy</div>
         </div>
       </div>
@@ -107,7 +104,7 @@ export function Navbar() {
             className={({ isActive }) =>
               `flex items-center gap-2 px-3 py-1.5 rounded-lg text-xs font-medium transition-all ${
                 isActive
-                  ? "bg-gradient-to-r from-blue-600 to-purple-600 text-white shadow-sm shadow-blue-500/20 font-semibold"
+                  ? "bg-gradient-to-r from-brand-accent to-brand text-on-brand shadow-sm shadow-brand-500/20 font-semibold"
                   : "text-slate-400 hover:text-slate-200 hover:bg-slate-800/60"
               }`
             }
@@ -121,10 +118,10 @@ export function Navbar() {
       {/* Status i środowisko */}
       <div className="flex items-center gap-3">
         {fileName && (
-          <div className="flex items-center gap-2 text-xs bg-purple-950/70 border border-purple-800 text-purple-200 px-3 py-1 rounded-lg shadow-xs">
-            <span className="w-2 h-2 rounded-full bg-purple-400"></span>
+          <div className="flex items-center gap-2 text-xs bg-brand-950/70 border border-brand-800 text-brand-200 px-3 py-1 rounded-lg shadow-xs">
+            <span className="w-2 h-2 rounded-full bg-brand-400"></span>
             <span className="font-semibold truncate max-w-[150px]">{fileName}</span>
-            <span className="text-[10px] text-purple-300 font-mono">({rowsLabel(rowsCount)})</span>
+            <span className="text-[10px] text-brand-300 font-mono">({rowsLabel(rowsCount)})</span>
           </div>
         )}
 
@@ -133,6 +130,23 @@ export function Navbar() {
           <span>FastAPI :8000</span>
         </div>
 
+        <NavLink
+          to="/brand"
+          title="Panel marki"
+          aria-label="Panel marki"
+          className={({ isActive }) =>
+            `p-1.5 rounded-lg border transition-colors ${
+              isActive
+                ? "bg-brand text-on-brand border-brand"
+                : "text-slate-400 hover:text-slate-200 bg-slate-900 hover:bg-slate-800 border-slate-800"
+            }`
+          }
+        >
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+            <path d="M12 2a10 10 0 1 0 0 20c1.4 0 2-.9 2-1.8 0-1.2-1-1.6-1-2.7 0-.9.7-1.5 1.6-1.5H17a5 5 0 0 0 5-5c0-5-4.5-9-10-9z"></path>
+            <path d="M7.5 12h.01M9.5 7.5h.01M14.5 7.5h.01M17 11h.01"></path>
+          </svg>
+        </NavLink>
         <ThemeToggle />
       </div>
     </header>

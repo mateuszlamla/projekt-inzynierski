@@ -216,7 +216,7 @@ export function ChartSpecEditor({
                         <button
                             onClick={() => setCodeMode("json")}
                             className={`px-2.5 py-1 rounded-md text-[11px] font-semibold transition-all cursor-pointer ${isJsonMode
-                                    ? "bg-purple-600 text-white shadow-xs"
+                                    ? "bg-brand text-on-brand shadow-xs"
                                     : "text-slate-400 hover:text-slate-200"
                                 }`}
                         >
@@ -268,7 +268,7 @@ export function ChartSpecEditor({
                     )}
                     <button
                         onClick={handleCopy}
-                        className="px-2.5 py-1 bg-slate-800 hover:bg-slate-700 text-purple-300 rounded-md text-[11px] font-semibold transition-colors cursor-pointer"
+                        className="px-2.5 py-1 bg-slate-800 hover:bg-slate-700 text-brand-300 rounded-md text-[11px] font-semibold transition-colors cursor-pointer"
                     >
                         {copied ? "✓ Skopiowano" : "Kopiuj"}
                     </button>

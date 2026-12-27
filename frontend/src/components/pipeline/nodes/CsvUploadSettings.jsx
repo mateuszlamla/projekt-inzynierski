@@ -85,9 +85,9 @@ export function CsvUploadSettings({ node, updateNodeData }) {
         accept=".csv,.json,.ndjson,.jsonl"
         onChange={handleFileUpload}
         disabled={loading}
-        className="w-full text-xs text-slate-600 file:mr-3 file:py-2 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-blue-50 file:text-blue-700 hover:file:bg-blue-100 cursor-pointer"
+        className="w-full text-xs text-slate-600 file:mr-3 file:py-2 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-brand-50 file:text-brand-700 hover:file:bg-brand-100 cursor-pointer"
       />
-      {loading && <p className="text-xs text-blue-600 animate-pulse">Wgrywanie i przetwarzanie pliku...</p>}
+      {loading && <p className="text-xs text-brand-600 animate-pulse">Wgrywanie i przetwarzanie pliku...</p>}
       {errorMsg && <p className="text-xs text-rose-600 font-medium">{errorMsg}</p>}
       {node.data?.warnings?.map((warning) => (
         <p key={warning} className="text-xs text-amber-700 bg-amber-50 rounded-lg p-2">

@@ -103,7 +103,7 @@ export default function DashboardsPage() {
               <select
                 value={activeDashboardId || ""}
                 onChange={(e) => selectDashboard(e.target.value)}
-                className="bg-slate-100 border border-slate-200 text-slate-800 font-bold text-sm rounded-xl px-3 py-1.5 outline-none focus:border-purple-500 cursor-pointer"
+                className="bg-slate-100 border border-slate-200 text-slate-800 font-bold text-sm rounded-xl px-3 py-1.5 outline-none focus:border-brand-500 cursor-pointer"
               >
                 {dashboards.map((d) => (
                   <option key={d.id} value={d.id}>
@@ -117,7 +117,7 @@ export default function DashboardsPage() {
                   type="text"
                   value={activeDashboard.name}
                   onChange={(e) => renameActiveDashboard(e.target.value)}
-                  className="px-2.5 py-1 text-xs border border-transparent hover:border-slate-200 focus:border-purple-500 focus:bg-white bg-transparent rounded-lg text-slate-600 outline-none w-44"
+                  className="px-2.5 py-1 text-xs border border-transparent hover:border-slate-200 focus:border-brand-500 focus:bg-white bg-transparent rounded-lg text-slate-600 outline-none w-44"
                   title="Kliknij, aby zmienić nazwę dashboardu"
                 />
               )}
@@ -150,7 +150,7 @@ export default function DashboardsPage() {
                 value={newDashName}
                 onChange={(e) => setNewDashName(e.target.value)}
                 placeholder="Nazwa dashboardu..."
-                className="px-2.5 py-1.5 text-xs border border-purple-300 rounded-lg outline-none bg-white w-44"
+                className="px-2.5 py-1.5 text-xs border border-brand-300 rounded-lg outline-none bg-white w-44"
               />
               <button
                 type="submit"
@@ -180,7 +180,7 @@ export default function DashboardsPage() {
           <button
             type="button"
             onClick={() => navigate("/charts/new")}
-            className="px-3 py-1.5 bg-purple-50 hover:bg-purple-100 text-purple-700 border border-purple-200 font-semibold rounded-lg text-xs transition-colors cursor-pointer"
+            className="px-3 py-1.5 bg-brand-50 hover:bg-brand-100 text-brand-700 border border-brand-200 font-semibold rounded-lg text-xs transition-colors cursor-pointer"
           >
             + Dodaj wykres / KPI
           </button>
@@ -191,7 +191,7 @@ export default function DashboardsPage() {
                 type="button"
                 onClick={handleSaveLayout}
                 disabled={isSaving || !isDirty}
-                className="px-3.5 py-1.5 bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white font-semibold rounded-lg text-xs shadow-xs transition-colors cursor-pointer"
+                className="px-3.5 py-1.5 bg-brand-accent hover:bg-brand-accent-hover disabled:opacity-50 text-on-brand font-semibold rounded-lg text-xs shadow-xs transition-colors cursor-pointer"
               >
                 {isSaving ? "Zapisywanie..." : "💾 Zapisz układ"}
               </button>
@@ -247,14 +247,14 @@ export default function DashboardsPage() {
                 <button
                   type="button"
                   onClick={() => createDashboard("Dashboard Analityczny", fileId)}
-                  className="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold rounded-xl cursor-pointer"
+                  className="px-4 py-2 bg-brand-accent hover:bg-brand-accent-hover text-on-brand text-xs font-semibold rounded-xl cursor-pointer"
                 >
                   + Utwórz pierwszy dashboard
                 </button>
                 <button
                   type="button"
                   onClick={() => navigate("/charts/new")}
-                  className="px-4 py-2 bg-purple-600 hover:bg-purple-700 text-white text-xs font-semibold rounded-xl cursor-pointer"
+                  className="px-4 py-2 bg-brand hover:bg-brand-hover text-on-brand text-xs font-semibold rounded-xl cursor-pointer"
                 >
                   Otwórz Kreator Wykresów →
                 </button>
@@ -276,7 +276,7 @@ export default function DashboardsPage() {
                 <button
                   type="button"
                   onClick={() => navigate("/charts/new")}
-                  className="px-4 py-2 bg-purple-600 hover:bg-purple-700 text-white text-xs font-semibold rounded-xl cursor-pointer"
+                  className="px-4 py-2 bg-brand hover:bg-brand-hover text-on-brand text-xs font-semibold rounded-xl cursor-pointer"
                 >
                   + Dodaj z Kreatora Wykresów
                 </button>

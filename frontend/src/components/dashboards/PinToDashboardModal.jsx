@@ -108,7 +108,7 @@ export function PinToDashboardModal({
                                     type="button"
                                     onClick={() => setTileMode("chart")}
                                     className={`py-2 px-3 rounded-xl border font-semibold flex items-center justify-center gap-1.5 cursor-pointer transition-all ${tileMode === "chart"
-                                            ? "bg-purple-600 text-white border-purple-600 shadow-xs"
+                                            ? "bg-brand text-on-brand border-brand shadow-xs"
                                             : "bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100"
                                         }`}
                                 >
@@ -118,7 +118,7 @@ export function PinToDashboardModal({
                                     type="button"
                                     onClick={() => setTileMode("kpi")}
                                     className={`py-2 px-3 rounded-xl border font-semibold flex items-center justify-center gap-1.5 cursor-pointer transition-all ${tileMode === "kpi"
-                                            ? "bg-blue-600 text-white border-blue-600 shadow-xs"
+                                            ? "bg-brand-accent text-on-brand border-brand-accent shadow-xs"
                                             : "bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100"
                                         }`}
                                 >
@@ -137,7 +137,7 @@ export function PinToDashboardModal({
                             value={title}
                             onChange={(e) => setTitle(e.target.value)}
                             placeholder={defaultTitle}
-                            className="w-full px-3 py-2 border border-slate-200 rounded-xl bg-slate-50 focus:bg-white focus:border-purple-500 outline-none text-xs"
+                            className="w-full px-3 py-2 border border-slate-200 rounded-xl bg-slate-50 focus:bg-white focus:border-brand-500 outline-none text-xs"
                         />
                     </div>
 
@@ -148,7 +148,7 @@ export function PinToDashboardModal({
                         <select
                             value={selectedDashId}
                             onChange={(e) => setSelectedDashId(e.target.value)}
-                            className="w-full px-3 py-2 border border-slate-200 rounded-xl bg-slate-50 focus:bg-white focus:border-purple-500 outline-none text-xs cursor-pointer"
+                            className="w-full px-3 py-2 border border-slate-200 rounded-xl bg-slate-50 focus:bg-white focus:border-brand-500 outline-none text-xs cursor-pointer"
                         >
                             {dashboards.map((d) => (
                                 <option key={d.id} value={d.id}>
@@ -170,7 +170,7 @@ export function PinToDashboardModal({
                                 value={newDashName}
                                 onChange={(e) => setNewDashName(e.target.value)}
                                 placeholder="np. Sprzedaż Q4 2026"
-                                className="w-full px-3 py-2 border border-slate-200 rounded-xl bg-slate-50 focus:bg-white focus:border-purple-500 outline-none text-xs"
+                                className="w-full px-3 py-2 border border-slate-200 rounded-xl bg-slate-50 focus:bg-white focus:border-brand-500 outline-none text-xs"
                             />
                         </div>
                     )}
@@ -180,7 +180,7 @@ export function PinToDashboardModal({
                             type="checkbox"
                             checked={goAfterPin}
                             onChange={(e) => setGoAfterPin(e.target.checked)}
-                            className="w-4 h-4 accent-purple-600 rounded cursor-pointer"
+                            className="w-4 h-4 accent-brand rounded cursor-pointer"
                         />
                         <span className="text-slate-600 font-medium">
                             Przejdź do widoku Dashboardu po przypięciu
@@ -205,7 +205,7 @@ export function PinToDashboardModal({
                     <button
                         type="submit"
                         disabled={isSaving}
-                        className="px-4 py-1.5 rounded-lg bg-purple-600 hover:bg-purple-700 disabled:opacity-50 text-white font-semibold shadow-xs cursor-pointer"
+                        className="px-4 py-1.5 rounded-lg bg-brand hover:bg-brand-hover disabled:opacity-50 text-on-brand font-semibold shadow-xs cursor-pointer"
                     >
                         {isSaving ? "Zapisywanie..." : "Przypnij kafelek"}
                     </button>

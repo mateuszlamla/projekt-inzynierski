@@ -38,7 +38,7 @@ export function NodeSettingsModal({ node, nodes, edges, updateNodeData, onClose,
             <input
               type="text"
               defaultValue={node.label}
-              className="w-full px-3 py-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 bg-white"
+              className="w-full px-3 py-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-brand-accent bg-white"
             />
           </div>
 
@@ -61,7 +61,7 @@ export function NodeSettingsModal({ node, nodes, edges, updateNodeData, onClose,
           <div className="flex items-center gap-2 mt-6">
             <button
               onClick={onClose}
-              className="flex-1 bg-blue-600 hover:bg-blue-700 text-white font-medium py-2 rounded-lg transition-colors cursor-pointer"
+              className="flex-1 bg-brand-accent hover:bg-brand-accent-hover text-on-brand font-medium py-2 rounded-lg transition-colors cursor-pointer"
             >
               Zapisz zmiany
             </button>

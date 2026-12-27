@@ -190,7 +190,7 @@ export function ChartDropZones({
         <button
           onClick={onGenerate}
           disabled={isLoading || !fileId}
-          className="w-full h-8 bg-gradient-to-r from-blue-600 to-purple-600 hover:from-blue-700 hover:to-purple-700 disabled:opacity-50 text-white font-bold text-[11px] rounded-lg shadow-md shadow-purple-500/20 transition-all flex items-center justify-center gap-1.5 cursor-pointer"
+          className="w-full h-8 bg-gradient-to-r from-brand-accent to-brand hover:from-brand-accent-hover hover:to-brand-hover disabled:opacity-50 text-on-brand font-bold text-[11px] rounded-lg shadow-md shadow-brand-500/20 transition-all flex items-center justify-center gap-1.5 cursor-pointer"
         >
           <span>⚡</span>{" "}
           {isLoading ? "Generowanie..." : "Generuj z Backend"}

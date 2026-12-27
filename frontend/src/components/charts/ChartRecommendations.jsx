@@ -35,7 +35,7 @@ export function ChartRecommendations({ effX, effY }) {
   return (
     <>
       {recommendations && recommendations.length > 0 && (
-        <div className="mx-6 mt-3 p-3.5 bg-gradient-to-r from-amber-50/80 to-purple-50/80 border border-amber-200/80 rounded-xl shadow-xs">
+        <div className="mx-6 mt-3 p-3.5 bg-gradient-to-r from-amber-50/80 to-brand-50/80 border border-amber-200/80 rounded-xl shadow-xs">
           <div className="flex items-center justify-between mb-2.5">
             <div className="flex items-center gap-2">
               <span className="text-sm">🪄</span>
@@ -52,7 +52,7 @@ export function ChartRecommendations({ effX, effY }) {
             {recommendations.slice(0, 3).map((rec, idx) => (
               <div
                 key={idx}
-                className="bg-white p-3 rounded-lg border border-slate-200 shadow-2xs flex flex-col justify-between hover:border-purple-300 transition-all"
+                className="bg-white p-3 rounded-lg border border-slate-200 shadow-2xs flex flex-col justify-between hover:border-brand-300 transition-all"
               >
                 <div>
                   <div className="flex items-center justify-between mb-1.5">
@@ -80,7 +80,7 @@ export function ChartRecommendations({ effX, effY }) {
                   </span>
                   <button
                     onClick={() => applyRecommendation(rec)}
-                    className="px-2.5 py-1 bg-purple-600 hover:bg-purple-700 text-white rounded text-[10px] font-bold transition-all cursor-pointer shadow-xs"
+                    className="px-2.5 py-1 bg-brand hover:bg-brand-hover text-on-brand rounded text-[10px] font-bold transition-all cursor-pointer shadow-xs"
                   >
                     Zastosuj
                   </button>

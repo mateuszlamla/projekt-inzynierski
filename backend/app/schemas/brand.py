@@ -8,17 +8,21 @@ HexColor = Annotated[str, StringConstraints(pattern=r"^#[0-9a-fA-F]{6}$", to_low
 
 
 class BrandUpdateRequest(BaseModel):
-    """Pominięte pola zostają bez zmian. Pusta nazwa usuwa ją z raportu."""
+    """
+    Pominięte pola zostają bez zmian. Pusta nazwa oraz kolor lub czcionka równe null
+    przywracają wartość domyślną.
+    """
 
-    name: Annotated[str, StringConstraints(strip_whitespace=True, max_length=80)] | None = None
+    name: Annotated[str, StringConstraints(strip_whitespace=True, max_length=80)] = ""
     primary_color: HexColor | None = None
     font: BrandFont | None = None
 
 
 class BrandResponse(BaseModel):
     name: str
-    primary_color: str
-    font: BrandFont
+    # None: domyślny kolor i czcionka, osobne dla aplikacji i dla raportu
+    primary_color: str | None
+    font: BrandFont | None
     # Adres logo zmienia się po każdej podmianie, żeby przeglądarka nie pokazała starego; None: brak
     logo_url: str | None
 

@@ -290,7 +290,7 @@ export default function ScriptEditorPage() {
               Limit: 4GB RAM • Timeout: 8s
             </span>
             {handoffTitle && (
-              <span className="text-[10px] bg-purple-500/20 text-purple-300 border border-purple-500/30 px-2 py-0.5 rounded-full font-semibold">
+              <span className="text-[10px] bg-brand-500/20 text-brand-300 border border-brand-500/30 px-2 py-0.5 rounded-full font-semibold">
                 Z Kreatora: {handoffTitle}
               </span>
             )}
@@ -318,7 +318,7 @@ export default function ScriptEditorPage() {
               setCode(buildChartTemplate(fileId, fileName, columns))
             }
             disabled={isRunning}
-            className="px-3 py-1.5 bg-slate-800 hover:bg-slate-700 text-purple-300 rounded-lg text-xs font-medium transition-colors cursor-pointer disabled:opacity-50"
+            className="px-3 py-1.5 bg-slate-800 hover:bg-slate-700 text-brand-300 rounded-lg text-xs font-medium transition-colors cursor-pointer disabled:opacity-50"
             title="Wstaw przykładowy skrypt generujący wykres Plotly"
           >
             Przykład wykresu
@@ -332,7 +332,7 @@ export default function ScriptEditorPage() {
           {fileId ? (
             <>
               <span className="text-[11px] font-semibold text-slate-400 shrink-0">
-                Aktywna ramka <code className="text-purple-400">df</code> (
+                Aktywna ramka <code className="text-brand-400">df</code> (
                 {fileName} • {rowsCount?.toLocaleString()} wierszy) — kolumny:
               </span>
               {columns.map((col) => (
@@ -340,7 +340,7 @@ export default function ScriptEditorPage() {
                   key={col}
                   type="button"
                   onClick={() => handleInsertColumn(col)}
-                  className="text-[11px] font-mono px-2 py-0.5 rounded bg-slate-800 hover:bg-purple-900/50 text-slate-200 hover:text-purple-200 border border-slate-700 hover:border-purple-500/50 transition-colors shrink-0 cursor-pointer"
+                  className="text-[11px] font-mono px-2 py-0.5 rounded bg-slate-800 hover:bg-brand-900/50 text-slate-200 hover:text-brand-200 border border-slate-700 hover:border-brand-500/50 transition-colors shrink-0 cursor-pointer"
                   title={`Kliknij, aby wstawić "${col}" w miejscu kursora`}
                 >
                   {col}
@@ -355,7 +355,7 @@ export default function ScriptEditorPage() {
           )}
         </div>
 
-        <label className="text-[11px] font-semibold text-purple-400 hover:text-purple-300 cursor-pointer shrink-0">
+        <label className="text-[11px] font-semibold text-brand-400 hover:text-brand-300 cursor-pointer shrink-0">
           {uploadLoading ? "Wgrywanie..." : "📁 Wgraj CSV"}
           <input
             type="file"
@@ -412,7 +412,7 @@ export default function ScriptEditorPage() {
           onMouseDown={handleResizeStart}
           onDoubleClick={() => setConsoleHeight(256)}
           title="Przeciągnij, aby zmienić wysokość konsoli (dwuklik resetuje)"
-          className={`h-1.5 shrink-0 cursor-row-resize flex items-center justify-center transition-colors border-t border-slate-800 ${isResizing ? "bg-purple-500" : "bg-slate-900 hover:bg-purple-500/60"
+          className={`h-1.5 shrink-0 cursor-row-resize flex items-center justify-center transition-colors border-t border-slate-800 ${isResizing ? "bg-brand-500" : "bg-slate-900 hover:bg-brand-500/60"
             }`}
         >
           <div className="w-10 h-0.5 rounded-full bg-slate-600" />

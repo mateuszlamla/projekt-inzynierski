@@ -105,7 +105,7 @@ export function DashboardFilterBar({
                             <span
                                 key={key}
                                 className={`px-2.5 py-1 rounded-lg font-medium flex items-center gap-1.5 shadow-2xs border ${isCross
-                                        ? "bg-purple-50 border-purple-200 text-purple-800"
+                                        ? "bg-brand-50 border-brand-200 text-brand-800"
                                         : "bg-blue-50 border-blue-200 text-blue-800"
                                     }`}
                                 title={
@@ -152,7 +152,7 @@ export function DashboardFilterBar({
                         <select
                             value={effectiveCol}
                             onChange={(e) => setColumn(e.target.value)}
-                            className="bg-white border border-slate-300 rounded-lg px-2 py-1 text-xs outline-none focus:border-purple-500"
+                            className="bg-white border border-slate-300 rounded-lg px-2 py-1 text-xs outline-none focus:border-brand-500"
                         >
                             {availableColumns.map((col) => (
                                 <option key={col} value={col}>
@@ -164,7 +164,7 @@ export function DashboardFilterBar({
                         <select
                             value={operator}
                             onChange={(e) => setOperator(e.target.value)}
-                            className="bg-white border border-slate-300 rounded-lg px-2 py-1 text-xs outline-none focus:border-purple-500"
+                            className="bg-white border border-slate-300 rounded-lg px-2 py-1 text-xs outline-none focus:border-brand-500"
                         >
                             <option value="eq">=</option>
                             <option value="neq">≠</option>
@@ -182,12 +182,12 @@ export function DashboardFilterBar({
                             value={value}
                             onChange={(e) => setValue(e.target.value)}
                             placeholder="Wartość..."
-                            className="bg-white border border-slate-300 rounded-lg px-2.5 py-1 text-xs outline-none focus:border-purple-500 w-28"
+                            className="bg-white border border-slate-300 rounded-lg px-2.5 py-1 text-xs outline-none focus:border-brand-500 w-28"
                         />
 
                         <button
                             type="submit"
-                            className="px-2.5 py-1 bg-blue-600 hover:bg-blue-700 text-white font-semibold rounded-lg text-xs cursor-pointer"
+                            className="px-2.5 py-1 bg-brand-accent hover:bg-brand-accent-hover text-on-brand font-semibold rounded-lg text-xs cursor-pointer"
                         >
                             Zastosuj
                         </button>

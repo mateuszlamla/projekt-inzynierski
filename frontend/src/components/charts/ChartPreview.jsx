@@ -139,16 +139,16 @@ export function ChartPreview({
   return (
     <>
       {interactionEvent && (
-        <div className="mx-6 mt-3 px-4 py-2 bg-purple-50 border border-purple-200 rounded-xl text-xs text-purple-800 flex items-center justify-between shadow-xs">
+        <div className="mx-6 mt-3 px-4 py-2 bg-brand-50 border border-brand-200 rounded-xl text-xs text-brand-800 flex items-center justify-between shadow-xs">
           <div className="flex items-center gap-2">
-            <span className="text-purple-600 font-bold">
+            <span className="text-brand-600 font-bold">
               🎯 Zdarzenie wykresu:
             </span>
             <span>{interactionEvent}</span>
           </div>
           <button
             onClick={onClearInteraction}
-            className="text-purple-400 hover:text-purple-700 font-bold text-xs cursor-pointer"
+            className="text-brand-400 hover:text-brand-700 font-bold text-xs cursor-pointer"
           >
             Wyczyść
           </button>

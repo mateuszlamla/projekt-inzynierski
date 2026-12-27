@@ -1,0 +1,10 @@
+/* Czcionki do wyboru w panelu marki, te same co w raporcie PDF (backend/app/constants/fonts.py).
+   Przeglądarka pobiera tylko pliki czcionki, która jest w użyciu. */
+@import "@fontsource/dejavu-sans/400.css";
+@import "@fontsource/dejavu-sans/700.css";
+@import "@fontsource/dejavu-serif/400.css";
+@import "@fontsource/dejavu-serif/700.css";
+@import "@fontsource/lato/400.css";
+@import "@fontsource/lato/700.css";
+@import "@fontsource-variable/open-sans/wght.css";
+@import "@fontsource-variable/roboto/wght.css";

@@ -76,7 +76,7 @@ export function LineChartSettings({ node, connections, nodes, updateNodeData }) 
                 updateNodeData?.(node.id, { xCol: e.target.value });
               }}
               value={xCol}
-              className="w-full px-3 py-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 bg-white"
+              className="w-full px-3 py-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-brand-accent bg-white"
             >
               <option value="">Wybierz kolumnę...</option>
               {columns.map((col) => (
@@ -97,7 +97,7 @@ export function LineChartSettings({ node, connections, nodes, updateNodeData }) 
                 updateNodeData?.(node.id, { yCol: e.target.value });
               }}
               value={yCol}
-              className="w-full px-3 py-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 bg-white"
+              className="w-full px-3 py-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-brand-accent bg-white"
             >
               <option value="">Wybierz kolumnę...</option>
               {columns.map((col) => (
@@ -117,7 +117,7 @@ export function LineChartSettings({ node, connections, nodes, updateNodeData }) 
           <button
             onClick={generateChart}
             disabled={loading}
-            className="mt-2 w-full bg-blue-600 hover:bg-blue-700 disabled:bg-blue-400 text-white font-medium py-2 rounded-lg transition-colors flex items-center justify-center gap-2 cursor-pointer disabled:cursor-not-allowed"
+            className="mt-2 w-full bg-brand-accent hover:bg-brand-accent-hover disabled:opacity-60 text-on-brand font-medium py-2 rounded-lg transition-colors flex items-center justify-center gap-2 cursor-pointer disabled:cursor-not-allowed"
           >
             {loading ? (
               <>
