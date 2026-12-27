@@ -25,7 +25,7 @@ requires_weasyprint = pytest.mark.skipif(
 
 
 def test_html_contains_escaped_title_and_date():
-    report = {"title": "Sprzedaż <Q1> & marża", "dataset": None, "sections": []}
+    report = {"title": "Sprzedaż <Q1> & marża", "datasets": [], "sections": []}
     html = render_report_html(report, datetime(2026, 11, 9, 14, 30))
 
     assert "Sprzedaż &lt;Q1&gt; &amp; marża" in html

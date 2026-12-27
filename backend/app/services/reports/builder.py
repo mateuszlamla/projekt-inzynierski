@@ -122,6 +122,49 @@ def _dataset_summary(registry: DatasetRegistry, file_id: str) -> dict:
     }
 
 
+def _uploaded_sources(registry: DatasetRegistry, file_id: str) -> list[str]:
+    """Wgrane pliki, z których powstał zbiór (po połączeniu jest ich więcej niż jeden)."""
+    recipe = registry.get(file_id).recipe
+    if not recipe:
+        return [file_id]
+    return [root for source in recipe["sources"] for root in _uploaded_sources(registry, source)]
+
+
+def _section_file_id(section) -> str | None:
+    request = getattr(section, "request", None)
+    return request.file_id if request else None
+
+
+def _report_datasets(req: ReportRequest, registry: DatasetRegistry) -> list[dict]:
+    """
+    Zbiory opisane w nagłówku: najpierw wgrane pliki w całości, potem powstałe z nich
+    zbiory, na których liczone są sekcje. Sam zbiór z pierwszej sekcji nie wystarcza,
+    bo po filtrze nagłówek podawałby jego liczbę wierszy jako rozmiar danych.
+    """
+    if not req.file_id:
+        return []
+    used = [req.file_id]
+    for section in req.sections:
+        file_id = _section_file_id(section)
+        if not file_id:
+            continue
+        try:
+            registry.get(file_id)
+        except AppError:
+            # Brak zbioru zgłosi sama sekcja
+            continue
+        used.append(file_id)
+
+    roots = []
+    for file_id in used:
+        try:
+            roots += _uploaded_sources(registry, file_id)
+        except AppError:
+            # Źródło usunięte: zostaje sam zbiór pochodny (nieznany req.file_id da 404 niżej)
+            continue
+    return [_dataset_summary(registry, file_id) for file_id in dict.fromkeys(roots + used)]
+
+
 def _text(section: TextSection, registry: DatasetRegistry) -> dict:
     paragraphs = [p.strip() for p in section.content.split("\n\n") if p.strip()]
     return {"kind": "text", "heading": section.heading, "paragraphs": paragraphs}
@@ -275,11 +318,17 @@ def build_report(req: ReportRequest, registry: DatasetRegistry) -> dict:
     błąd pojedynczej sekcji trafia do raportu jako komunikat w miejscu tej sekcji.
     Opisy AI przychodzą w żądaniu jako gotowy tekst, więc podgląd i PDF zawierają ten sam opis.
     """
-    return {
-        "title": req.title,
-        "dataset": _dataset_summary(registry, req.file_id) if req.file_id else None,
-        "sections": [_build_section(section, registry) for section in req.sections],
-    }
+    datasets = _report_datasets(req, registry)
+    by_id = {dataset["file_id"]: dataset for dataset in datasets}
+    sections = []
+    for section in req.sections:
+        result = _build_section(section, registry)
+        source = by_id.get(_section_file_id(section))
+        # Przy jednym zbiorze nagłówek mówi wszystko; przy kilku każda sekcja wskazuje swój
+        if len(datasets) > 1 and source:
+            result["source"] = source
+        sections.append(result)
+    return {"title": req.title, "datasets": datasets, "sections": sections}
 
 
 def describe_section(section, registry: DatasetRegistry, describer: ResultDescriber) -> dict:

@@ -18,16 +18,52 @@ export default function PipelinePage() {
     deleteNode,
     addEdge,
     deleteEdge,
+    pan,
+    panBy,
+    setPan,
   } = usePipelineStore();
 
   const [draggingNode, setDraggingNode] = useState(null);
   const [connecting, setConnecting] = useState(null);
   const [mousePos, setMousePos] = useState({ x: 0, y: 0 });
+  const [panning, setPanning] = useState(false);
   const [activeModalNodeId, setActiveModalNodeId] = useState(null);
 
   const activeModalNode = nodes.find((n) => n.id === activeModalNodeId) || null;
 
   const canvasRef = useRef(null);
+  const worldRef = useRef(null);
+  const lastPointer = useRef({ x: 0, y: 0 });
+
+  // Pozycja kursora we współrzędnych planszy, czyli z uwzględnieniem przesunięcia
+  const toCanvas = (e) => {
+    const rect = canvasRef.current.getBoundingClientRect();
+    return { x: e.clientX - rect.left - pan.x, y: e.clientY - rect.top - pan.y };
+  };
+
+  // Przeciągnięcie pustego tła (albo środkowym przyciskiem) przesuwa planszę
+  const handleCanvasMouseDown = (e) => {
+    const onBackground = e.target === canvasRef.current || e.target === worldRef.current;
+    if (!(e.button === 1 || (e.button === 0 && onBackground))) return;
+    e.preventDefault();
+    lastPointer.current = { x: e.clientX, y: e.clientY };
+    setPanning(true);
+  };
+
+  const handleWheel = (e) => {
+    // Shift + kółko przewija w poziomie
+    const sideways = e.shiftKey && !e.deltaX;
+    panBy(sideways ? -e.deltaY : -e.deltaX, sideways ? 0 : -e.deltaY);
+  };
+
+  // Pokazuje węzły od lewego górnego rogu, gdy zgubią się poza ekranem
+  const showAllNodes = () => {
+    if (nodes.length === 0) return setPan({ x: 0, y: 0 });
+    setPan({
+      x: 40 - Math.min(...nodes.map((n) => n.x)),
+      y: 40 - Math.min(...nodes.map((n) => n.y)),
+    });
+  };
 
   // Po zmianie pliku lub połączeń stare wykresy i analizy nie mogą trafić do raportu
   useEffect(() => {
@@ -39,10 +75,12 @@ export default function PipelinePage() {
     const handleMouseMove = (e) => {
       if (!canvasRef.current) return;
       const rect = canvasRef.current.getBoundingClientRect();
-      const x = e.clientX - rect.left;
-      const y = e.clientY - rect.top;
+      setMousePos({ x: e.clientX - rect.left - pan.x, y: e.clientY - rect.top - pan.y });
 
-      setMousePos({ x, y });
+      if (panning) {
+        panBy(e.clientX - lastPointer.current.x, e.clientY - lastPointer.current.y);
+        lastPointer.current = { x: e.clientX, y: e.clientY };
+      }
 
       if (draggingNode) {
         updateNodePosition(
@@ -56,6 +94,7 @@ export default function PipelinePage() {
     const handleMouseUp = () => {
       setDraggingNode(null);
       setConnecting(null);
+      setPanning(false);
     };
 
     window.addEventListener("mousemove", handleMouseMove);
@@ -64,7 +103,7 @@ export default function PipelinePage() {
       window.removeEventListener("mousemove", handleMouseMove);
       window.removeEventListener("mouseup", handleMouseUp);
     };
-  }, [draggingNode, updateNodePosition]);
+  }, [draggingNode, updateNodePosition, panning, panBy, pan]);
 
   const handleCanvasDragOver = (e) => {
     e.preventDefault();
@@ -77,13 +116,13 @@ export default function PipelinePage() {
     if (!dataString) return;
 
     const tool = JSON.parse(dataString);
-    const rect = canvasRef.current.getBoundingClientRect();
+    const point = toCanvas(e);
 
     const newNode = {
       ...tool,
       id: `node${Date.now()}`,
-      x: Math.max(20, e.clientX - rect.left - NODE_WIDTH / 2),
-      y: Math.max(20, e.clientY - rect.top - 40),
+      x: point.x - NODE_WIDTH / 2,
+      y: point.y - 40,
       config: {},
     };
 
@@ -114,14 +153,7 @@ export default function PipelinePage() {
 
   const startConnection = (e, nodeId, isInput, portIndex) => {
     e.stopPropagation();
-    const rect = canvasRef.current.getBoundingClientRect();
-    setConnecting({
-      nodeId,
-      isInput,
-      portIndex,
-      x: e.clientX - rect.left,
-      y: e.clientY - rect.top,
-    });
+    setConnecting({ nodeId, isInput, portIndex, ...toCanvas(e) });
   };
 
   const finishConnection = (e, nodeId, isInput, portIndex) => {
@@ -150,20 +182,17 @@ export default function PipelinePage() {
         ref={canvasRef}
         onDragOver={handleCanvasDragOver}
         onDrop={handleCanvasDrop}
-        className="flex-1 h-full relative overflow-hidden bg-slate-50 cursor-default"
+        onMouseDown={handleCanvasMouseDown}
+        onWheel={handleWheel}
+        className={`flex-1 h-full relative overflow-hidden bg-slate-50 ${
+          panning ? "cursor-grabbing" : "cursor-grab"
+        }`}
         style={{
           backgroundImage: "radial-gradient(var(--color-canvas-dot) 1.2px, transparent 1.2px)",
           backgroundSize: "24px 24px",
+          backgroundPosition: `${pan.x}px ${pan.y}px`,
         }}
       >
-        <ConnectionLines
-          nodes={nodes}
-          edges={edges}
-          connecting={connecting}
-          mousePos={mousePos}
-          onEdgeClick={(edgeId) => deleteEdge(edgeId)}
-        />
-
         {nodes.length === 0 && (
           <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
             <div className="text-center p-8 border-2 border-dashed border-slate-300 rounded-2xl max-w-md bg-white/60 backdrop-blur-xs">
@@ -182,23 +211,47 @@ export default function PipelinePage() {
           </div>
         )}
 
-        {nodes.map((node) => (
-          <PipelineNode
-            key={node.id}
-            node={node}
-            outdated={isOutdated(node, nodes, edges)}
-            isActive={activeModalNode === node.id}
-            onHeaderMouseDown={handleNodeMouseDown}
-            onDoubleClick={handleDoubleClick}
-            onPortMouseDown={startConnection}
-            onPortMouseUp={finishConnection}
+        <div
+          ref={worldRef}
+          className="absolute inset-0"
+          style={{ transform: `translate(${pan.x}px, ${pan.y}px)` }}
+        >
+          <ConnectionLines
+            nodes={nodes}
+            edges={edges}
+            connecting={connecting}
+            mousePos={mousePos}
+            onEdgeClick={(edgeId) => deleteEdge(edgeId)}
           />
-        ))}
+
+          {nodes.map((node) => (
+            <PipelineNode
+              key={node.id}
+              node={node}
+              outdated={isOutdated(node, nodes, edges)}
+              isActive={activeModalNode === node.id}
+              onHeaderMouseDown={handleNodeMouseDown}
+              onDoubleClick={handleDoubleClick}
+              onPortMouseDown={startConnection}
+              onPortMouseUp={finishConnection}
+            />
+          ))}
+        </div>
+
+        {(pan.x !== 0 || pan.y !== 0) && (
+          <button
+            onClick={showAllNodes}
+            className="absolute bottom-3 right-3 z-20 text-xs bg-white border border-slate-300 rounded-lg px-3 py-1.5 shadow hover:bg-slate-100 cursor-pointer"
+          >
+            Pokaż węzły
+          </button>
+        )}
       </div>
 
       {/* MODAL USTAWIEŃ WĘZŁA */}
       {activeModalNode && (
         <NodeSettingsModal
+          key={activeModalNode.id}
           node={activeModalNode}
           nodes={nodes}
           edges={edges}

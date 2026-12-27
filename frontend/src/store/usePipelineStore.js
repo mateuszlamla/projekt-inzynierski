@@ -24,6 +24,17 @@ export const usePipelineStore = create((set) => ({
       nodes: state.nodes.map((n) => (n.id === id ? { ...n, x, y } : n)),
     })),
 
+  // Przesunięcie widoku planszy; w store, żeby przetrwało zmianę zakładki
+  pan: { x: 0, y: 0 },
+  panBy: (dx, dy) =>
+    set((state) => ({ pan: { x: state.pan.x + dx, y: state.pan.y + dy } })),
+  setPan: (pan) => set({ pan }),
+
+  renameNode: (nodeId, label) =>
+    set((state) => ({
+      nodes: state.nodes.map((n) => (n.id === nodeId ? { ...n, label } : n)),
+    })),
+
   updateNodeData: (nodeId, newData) =>
     set((state) => ({
       nodes: state.nodes.map((n) =>

@@ -31,7 +31,7 @@
       <h1>{{ title }}</h1>
       <p class="meta">Wygenerowano: {{ generated_at }}</p>
 
-      {% if dataset %}
+      {% for dataset in datasets %}
       <dl class="dataset">
         <div><dt>Zbiór danych</dt><dd>{{ dataset.file_name }}</dd></div>
         <div><dt>Wiersze</dt><dd>{{ dataset.rows | number }}</dd></div>
@@ -45,13 +45,16 @@
         {% endfor %}
       </ol>
       {% endif %}
-      {% endif %}
+      {% endfor %}
     </header>
 
     <main>
       {% for section in sections %}
       <section class="section section--{{ section.kind }}">
         {% if section.heading %}<h2>{{ section.heading }}</h2>{% endif %}
+        {% if section.source %}
+        <p class="section-source">Dane: {{ section.source.file_name }} (liczba wierszy: {{ section.source.rows | number }})</p>
+        {% endif %}
         {% include "sections/" ~ section.kind ~ ".html" %}
         {% if section.ai %}{% include "sections/ai.html" %}{% endif %}
       </section>

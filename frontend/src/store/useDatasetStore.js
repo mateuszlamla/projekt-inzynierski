@@ -46,18 +46,7 @@ export const useDatasetStore = create((set, get) => ({
       const res = await datasetApi.listDatasets();
       const list = res.datasets || [];
       set({ availableDatasets: list });
-
-      // Auto-select first backend dataset if store is currently empty
-      if (!get().fileId && list.length > 0) {
-        const first = list[0];
-        get().setDataset({
-          fileId: first.file_id,
-          fileName: first.file_name,
-          columns: first.columns,
-          columnTypes: first.column_types,
-          rowsCount: first.rows_count,
-        });
-      }
+      // Zbiór wybiera użytkownik: pliki zapisane na serwerze nie włączają się same
       return list;
     } catch {
       return [];

@@ -168,8 +168,14 @@ export function buildReportRequest(title, items, nodes, datasetName = (id) => id
   // Nagłówek raportu opisuje zbiór danych pierwszej sekcji z wynikami
   const firstWithData = sections.find((s) => s.request?.file_id);
   const fileId = firstWithData?.request.file_id ?? null;
+  // Sekcje z różnych zbiorów (np. przed i po filtrze): tytuł bierze nazwy wgranych plików,
+  // żeby nie sugerował, że cały raport dotyczy jednego z wariantów
+  const fileIds = [...new Set(sections.map((s) => s.request?.file_id).filter(Boolean))];
+  const names = fileIds.map(datasetName);
+  const titleName =
+    names.length > 1 ? [...new Set(names.map((n) => n.split(" → ")[0]))].join(", ") : names[0];
   return {
-    title: title?.trim() || defaultReportTitle(fileId && datasetName(fileId)),
+    title: title?.trim() || defaultReportTitle(titleName),
     file_id: fileId,
     sections,
   };

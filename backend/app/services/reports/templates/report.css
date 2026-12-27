@@ -106,6 +106,12 @@ h1 {
   font-weight: bold;
 }
 
+.section-source {
+  margin: 0 0 3mm;
+  font-size: 8.5pt;
+  color: var(--color-muted);
+}
+
 .steps-title {
   margin: 4mm 0 1mm;
   font-weight: bold;

@@ -146,7 +146,7 @@ def test_report_without_brand_keeps_default_look(client):
 
 
 def test_pdf_with_logo_and_every_font():
-    report = {"title": "Zażółć", "dataset": None, "sections": []}
+    report = {"title": "Zażółć", "datasets": [], "sections": []}
     for font in BRAND_FONTS:
         brand = Brand(name="Firma", font=font, logo=image(), logo_type="image/png")
         assert html_to_pdf(render_report_html(report, brand=brand)).startswith(b"%PDF")
