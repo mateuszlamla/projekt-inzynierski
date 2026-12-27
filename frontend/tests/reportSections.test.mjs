@@ -109,7 +109,7 @@ test("nowy akapit dostaje kolejny numer klucza", () => {
 test("bez własnego tytułu raport dostaje nazwę zbioru danych", () => {
   const request = buildReportRequest("  ", [nodeItem("bar")], nodes);
 
-  assert.equal(request.title, "Raport: dane.csv");
+  assert.equal(request.title, "dane");
   assert.equal(defaultReportTitle(null), "Raport");
 });
 
@@ -198,5 +198,5 @@ test("przy sekcjach z kilku zbiorów tytuł bierze nazwę wgranego pliku", () =>
     (id) => names[id],
   );
 
-  assert.equal(request.title, "Raport: dane.csv");
+  assert.equal(request.title, "dane");
 });

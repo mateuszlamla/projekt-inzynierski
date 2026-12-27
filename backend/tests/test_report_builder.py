@@ -64,7 +64,44 @@ def test_header_shows_uploaded_file_when_first_section_uses_filtered_data(loaded
     assert report["datasets"][1]["steps"] == ["Filtr: region = Kraków"]
     assert [s["source"]["file_id"] for s in report["sections"]] == [filtered, "sprzedaz.csv"]
     html = render_report_html(report)
-    assert f"Dane: {report['datasets'][1]['file_name']} (liczba wierszy: 2)" in html
+    assert [d["label"] for d in report["datasets"]] == ["Pełny zbiór", "A"]
+    assert "Dane: A (Filtr: region = Kraków), liczba wierszy: 2" in html
+    assert "Plik: sprzedaz.csv" in html
+
+
+def test_header_lists_each_branch_with_its_own_steps(loaded):
+    def keep(source, column, operator, value):
+        params = {"column": column, "operator": operator, "value": value}
+        return loaded.transform({"type": "filter", "params": params}, [source]).file_id
+
+    krakow = keep("sprzedaz.csv", "region", "eq", "Kraków")
+    krakow_a = keep(krakow, "produkt", "eq", "A")
+    gdansk = keep("sprzedaz.csv", "region", "eq", "Gdańsk")
+    sections = [_stats(krakow_a), _stats(gdansk)]
+
+    datasets = build_report(_report(file_id=krakow_a, sections=sections), loaded)["datasets"]
+
+    assert [(d["label"], d["rows"], d["steps"]) for d in datasets] == [
+        ("Pełny zbiór", 4, []),
+        ("A", 1, ["Filtr: region = Kraków", "Filtr: produkt = A"]),
+        ("B", 1, ["Filtr: region = Gdańsk"]),
+    ]
+
+
+def test_join_names_the_other_file_and_its_steps(loaded):
+    loaded.load("miasta.csv", "region,kraj\nKraków,PL\nGdańsk,PL\n".encode())
+    params = {"column": "region", "operator": "eq", "value": "Kraków"}
+    right = loaded.transform({"type": "filter", "params": params}, ["miasta.csv"]).file_id
+    join = {"type": "join", "params": {"left_on": "region", "right_on": "region"}}
+    joined = loaded.transform(join, ["sprzedaz.csv", right]).file_id
+
+    datasets = build_report(_report(file_id=joined), loaded)["datasets"]
+
+    assert [d["label"] for d in datasets] == ["sprzedaz.csv", "miasta.csv", "A"]
+    assert datasets[2]["steps"] == [
+        "Połączenie tabel po kolumnach region = region, z plikiem miasta.csv "
+        "(po krokach: Filtr: region = Kraków)"
+    ]
 
 
 def test_single_dataset_sections_are_not_labelled(loaded):
@@ -85,6 +122,7 @@ def test_dataset_summary_lists_cleaning_steps(loaded):
         "rows": 3,
         "columns": 4,
         "steps": ["Usunięcie wierszy z brakami w kolumnach: sprzedaz"],
+        "label": "Zbiór",
     }
 
 
