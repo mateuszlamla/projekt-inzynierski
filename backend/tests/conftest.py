@@ -1,8 +1,9 @@
 import pytest
 from fastapi.testclient import TestClient
 
-from app.dependencies import get_dashboard_store, get_registry
+from app.dependencies import get_brand_store, get_dashboard_store, get_registry
 from app.main import app
+from app.services.brand.store import BrandStore
 from app.services.dashboards.store import DashboardStore
 from app.services.datasets.registry import DatasetRegistry
 
@@ -34,9 +35,15 @@ def dashboard_store(tmp_path) -> DashboardStore:
 
 
 @pytest.fixture
-def client(registry, dashboard_store):
+def brand_store(tmp_path) -> BrandStore:
+    return BrandStore(str(tmp_path / "test_app.db"))
+
+
+@pytest.fixture
+def client(registry, dashboard_store, brand_store):
     app.dependency_overrides[get_registry] = lambda: registry
     app.dependency_overrides[get_dashboard_store] = lambda: dashboard_store
+    app.dependency_overrides[get_brand_store] = lambda: brand_store
     with TestClient(app) as test_client:
         yield test_client
     app.dependency_overrides.clear()

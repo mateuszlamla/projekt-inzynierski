@@ -1,9 +1,10 @@
 from fastapi import APIRouter, Depends
 from fastapi.responses import HTMLResponse, Response
 
-from app.dependencies import get_describer, get_registry
+from app.dependencies import get_brand_store, get_describer, get_registry
 from app.schemas.reports import AiDescriptionRequest, AiDescriptionResponse, ReportRequest
 from app.services.ai.base import ResultDescriber
+from app.services.brand.store import BrandStore
 from app.services.datasets.registry import DatasetRegistry
 from app.services.reports.builder import build_report, describe_section
 from app.services.reports.pdf import attachment_header, html_to_pdf
@@ -13,14 +14,22 @@ router = APIRouter(prefix="/api/reports", tags=["reports"])
 
 
 @router.post("/preview", response_class=HTMLResponse)
-def preview_report(req: ReportRequest, registry: DatasetRegistry = Depends(get_registry)):
+def preview_report(
+    req: ReportRequest,
+    registry: DatasetRegistry = Depends(get_registry),
+    brands: BrandStore = Depends(get_brand_store),
+):
     """Ten sam raport co PDF, jako HTML do szybkiego podglądu w przeglądarce."""
-    return HTMLResponse(render_report_html(build_report(req, registry)))
+    return HTMLResponse(render_report_html(build_report(req, registry), brand=brands.get()))
 
 
 @router.post("/pdf")
-def generate_report_pdf(req: ReportRequest, registry: DatasetRegistry = Depends(get_registry)):
-    pdf = html_to_pdf(render_report_html(build_report(req, registry)))
+def generate_report_pdf(
+    req: ReportRequest,
+    registry: DatasetRegistry = Depends(get_registry),
+    brands: BrandStore = Depends(get_brand_store),
+):
+    pdf = html_to_pdf(render_report_html(build_report(req, registry), brand=brands.get()))
     return Response(
         content=pdf,
         media_type="application/pdf",

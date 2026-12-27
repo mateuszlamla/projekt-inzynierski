@@ -3,7 +3,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from app.config import get_settings
 from app.exceptions import register_exception_handlers
-from app.routers import analysis, charts, dashboards, datasets, pipeline, reports, sandbox
+from app.routers import analysis, brand, charts, dashboards, datasets, pipeline, reports, sandbox
 
 app = FastAPI(title="DataFlow Builder", version="0.1.0")
 
@@ -24,6 +24,7 @@ app.include_router(analysis.router)
 app.include_router(reports.router)
 app.include_router(sandbox.router)
 app.include_router(dashboards.router)
+app.include_router(brand.router)
 
 
 @app.get("/api/health")

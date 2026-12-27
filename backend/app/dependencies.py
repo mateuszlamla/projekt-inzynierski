@@ -5,6 +5,7 @@ from openai import OpenAI
 from app.config import get_settings
 from app.services.ai.base import ResultDescriber
 from app.services.ai.llm_describer import LlmDescriber
+from app.services.brand.store import BrandStore
 from app.services.dashboards.store import DashboardStore
 from app.services.datasets.registry import DatasetRegistry
 
@@ -42,3 +43,12 @@ def get_dashboard_store() -> DashboardStore:
     W testach podmieniany przez app.dependency_overrides.
     """
     return DashboardStore(get_settings().sqlite_db_path)
+
+
+@lru_cache(maxsize=1)
+def get_brand_store() -> BrandStore:
+    """
+    Wspólny magazyn SQLite z profilem marki klienta.
+    W testach podmieniany przez app.dependency_overrides.
+    """
+    return BrandStore(get_settings().sqlite_db_path)
