@@ -34,7 +34,7 @@ export function PipelineNode({
           : notice
             ? "border-amber-500"
             : isActive
-            ? "border-blue-500 shadow-blue-200 shadow-xl"
+            ? "border-brand-accent shadow-brand-200 shadow-xl"
             : "border-slate-200"
       } flex flex-col z-10 transition-shadow`}
       onDoubleClick={(e) => onDoubleClick(e, node)}
@@ -69,7 +69,7 @@ export function PipelineNode({
             key={`in-${idx}`}
             onMouseDown={(e) => onPortMouseDown(e, node.id, true, idx)}
             onMouseUp={(e) => onPortMouseUp(e, node.id, true, idx)}
-            className="absolute left-[-6px] w-3 h-3 bg-white border-2 border-slate-400 rounded-full cursor-crosshair hover:scale-150 hover:border-blue-500 hover:bg-blue-100 transition-all"
+            className="absolute left-[-6px] w-3 h-3 bg-white border-2 border-slate-400 rounded-full cursor-crosshair hover:scale-150 hover:border-brand-accent hover:bg-brand-100 transition-all"
             style={{
               top: node.inputs === 1 ? "50%" : `${22 + idx * 56}%`,
               transform: "translateY(-50%)",
@@ -93,7 +93,7 @@ export function PipelineNode({
             key={`out-${idx}`}
             onMouseDown={(e) => onPortMouseDown(e, node.id, false, idx)}
             onMouseUp={(e) => onPortMouseUp(e, node.id, false, idx)}
-            className="absolute right-[-6px] top-1/2 -translate-y-1/2 w-3 h-3 bg-white border-2 border-slate-400 rounded-full cursor-crosshair hover:scale-150 hover:border-blue-500 hover:bg-blue-100 transition-all"
+            className="absolute right-[-6px] top-1/2 -translate-y-1/2 w-3 h-3 bg-white border-2 border-slate-400 rounded-full cursor-crosshair hover:scale-150 hover:border-brand-accent hover:bg-brand-100 transition-all"
             title="Output Port"
           />
         ))}

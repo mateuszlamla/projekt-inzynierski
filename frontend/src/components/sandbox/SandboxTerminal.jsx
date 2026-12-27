@@ -43,7 +43,7 @@ export function SandboxTerminal({
             onClick={() => onTabChange("terminal")}
             className={`px-3 py-2 text-xs font-semibold border-b-2 transition-colors cursor-pointer ${
               activeTab === "terminal"
-                ? "border-purple-500 text-white"
+                ? "border-brand-500 text-white"
                 : "border-transparent text-slate-400 hover:text-slate-200"
             }`}
           >
@@ -55,13 +55,13 @@ export function SandboxTerminal({
             onClick={() => onTabChange("preview")}
             className={`px-3 py-2 text-xs font-semibold border-b-2 transition-colors flex items-center gap-2 cursor-pointer ${
               activeTab === "preview"
-                ? "border-purple-500 text-white"
+                ? "border-brand-500 text-white"
                 : "border-transparent text-slate-400 hover:text-slate-200"
             }`}
           >
             <span>PODGLĄD WYNIKU</span>
             {previewBadge && (
-              <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-purple-500/20 text-purple-300 border border-purple-500/30">
+              <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-brand-500/20 text-brand-300 border border-brand-500/30">
                 {previewBadge}
               </span>
             )}

@@ -13,6 +13,9 @@ from app.services.brand.store import Brand
 from app.services.formatting import format_number
 
 TEMPLATES_DIR = Path(__file__).parent / "templates"
+# Wygląd raportu bez ustawionej marki
+DEFAULT_COLOR = "#0f766e"
+DEFAULT_FONT = "dejavu-sans"
 
 _env = Environment(
     loader=FileSystemLoader(TEMPLATES_DIR),
@@ -22,6 +25,7 @@ _env.filters["number"] = format_number
 
 
 def _brand_context(brand: Brand) -> dict:
+    color = brand.primary_color or DEFAULT_COLOR
     logo = None
     if brand.logo:
         # Logo w treści dokumentu: raport nie zależy od adresu serwera ani od późniejszych zmian
@@ -29,10 +33,10 @@ def _brand_context(brand: Brand) -> dict:
     return {
         "name": brand.name,
         "logo": logo,
-        "color": brand.primary_color,
-        "text_color": readable_on_white(brand.primary_color),
+        "color": color,
+        "text_color": readable_on_white(color),
         # Stała z kodu, bez danych użytkownika; bez Markup cudzysłowy zmieniłyby się w encje HTML
-        "font": Markup(BRAND_FONTS[brand.font]["css"]),
+        "font": Markup(BRAND_FONTS[brand.font or DEFAULT_FONT]["css"]),
     }
 
 

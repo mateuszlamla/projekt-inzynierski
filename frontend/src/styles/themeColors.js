@@ -8,6 +8,7 @@ import plugin from "tailwindcss/plugin";
 // i edytor kodu wyglądają tak samo w obu motywach.
 
 const ACCENTS = [
+  "brand",
   "red", "orange", "amber", "yellow", "lime", "green", "emerald", "teal", "cyan",
   "sky", "blue", "indigo", "violet", "purple", "fuchsia", "pink", "rose",
 ];

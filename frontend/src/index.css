@@ -1,5 +1,6 @@
 /* theme(static): themeColors.js używa zmiennych palety, których Tailwind sam by nie wykrył */
 @import "tailwindcss" theme(static);
+@import "./styles/brandFonts.css";
 @plugin "./styles/themeColors.js";
 
 @theme {
@@ -8,6 +9,27 @@
   /* Zawsze białe tło obrazów i dokumentów, które same nie znają motywu */
   --color-paper: #ffffff;
   --color-canvas-dot: light-dark(var(--color-slate-300), var(--color-slate-800));
+
+  /* Kolor marki. Bez ustawionej marki to dotychczasowy fiolet z niebieskim akcentem.
+     bg-brand + text-on-brand: przyciski i zaznaczenia, dokładny kolor klienta
+     brand-50..950: tła, teksty i obramowania, zawsze czytelne w obu motywach
+     Kategorie (rodzaje węzłów, osie X/Y/G/S, opisy AI) zostają przy stałych kolorach palety. */
+  --color-brand: var(--color-purple-600);
+  --color-brand-hover: var(--color-purple-700);
+  --color-brand-accent: var(--color-blue-600);
+  --color-brand-accent-hover: var(--color-blue-700);
+  --color-on-brand: #ffffff;
+  --color-brand-50: var(--color-purple-50);
+  --color-brand-100: var(--color-purple-100);
+  --color-brand-200: var(--color-purple-200);
+  --color-brand-300: var(--color-purple-300);
+  --color-brand-400: var(--color-purple-400);
+  --color-brand-500: var(--color-purple-500);
+  --color-brand-600: var(--color-purple-600);
+  --color-brand-700: var(--color-purple-700);
+  --color-brand-800: var(--color-purple-800);
+  --color-brand-900: var(--color-purple-900);
+  --color-brand-950: var(--color-purple-950);
 }
 
 :root {
@@ -16,4 +38,31 @@
 
 :root[data-theme="dark"] {
   color-scheme: dark;
+}
+
+/* Fragment zawsze jasny, np. podgląd wydruku. Klasa zamiast stylu inline, bo build produkcyjny
+   zamienia light-dark() na zmienne ustawiane tylko tam, gdzie color-scheme jest w arkuszu CSS */
+.always-light {
+  color-scheme: light;
+}
+
+/* Marka klienta: --brand-color i --color-on-brand ustawia useBrandStore.
+   Odcienie mają jasność jak w palecie Tailwinda, a z koloru marki biorą barwę i nasycenie,
+   więc tekst jest czytelny także dla bardzo jasnej lub bardzo ciemnej marki. */
+:root[data-brand] {
+  --color-brand: var(--brand-color);
+  --color-brand-hover: color-mix(in oklab, var(--brand-color) 85%, black);
+  --color-brand-accent: var(--color-brand);
+  --color-brand-accent-hover: var(--color-brand-hover);
+  --color-brand-50: oklch(from var(--brand-color) 0.977 calc(c * 0.06) h);
+  --color-brand-100: oklch(from var(--brand-color) 0.946 calc(c * 0.13) h);
+  --color-brand-200: oklch(from var(--brand-color) 0.902 calc(c * 0.25) h);
+  --color-brand-300: oklch(from var(--brand-color) 0.827 calc(c * 0.45) h);
+  --color-brand-400: oklch(from var(--brand-color) 0.714 calc(c * 0.75) h);
+  --color-brand-500: oklch(from var(--brand-color) 0.627 calc(c * 0.95) h);
+  --color-brand-600: oklch(from var(--brand-color) 0.55 calc(c * 1) h);
+  --color-brand-700: oklch(from var(--brand-color) 0.49 calc(c * 0.95) h);
+  --color-brand-800: oklch(from var(--brand-color) 0.43 calc(c * 0.8) h);
+  --color-brand-900: oklch(from var(--brand-color) 0.38 calc(c * 0.7) h);
+  --color-brand-950: oklch(from var(--brand-color) 0.29 calc(c * 0.55) h);
 }

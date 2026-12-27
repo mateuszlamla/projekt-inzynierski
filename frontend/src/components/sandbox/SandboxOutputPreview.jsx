@@ -54,7 +54,7 @@ export function SandboxOutputPreview({ isRunning, result }) {
         </span>
         <span className="font-mono text-[11px]">
           Utwórz w skrypcie obiekty wykresów (np.{" "}
-          <code className="text-purple-400">fig = go.Figure(...)</code>) lub
+          <code className="text-brand-400">fig = go.Figure(...)</code>) lub
           ramki Polars (np.{" "}
           <code className="text-emerald-400">tabela_1 = df.head(10)</code>,{" "}
           <code className="text-emerald-400">tabela_2 = df.null_count()</code>).
@@ -90,7 +90,7 @@ export function SandboxOutputPreview({ isRunning, result }) {
               onClick={() => setSelectedIndex(index)}
               className={`text-[11px] font-mono px-2.5 py-0.5 rounded font-medium cursor-pointer transition-colors shrink-0 border ${isSelected
                 ? isChart
-                  ? "bg-purple-600 text-white border-purple-500"
+                  ? "bg-brand text-on-brand border-brand-500"
                   : "bg-emerald-600 text-white border-emerald-500"
                 : "bg-slate-800/80 text-slate-300 border-slate-700 hover:bg-slate-700"
                 }`}

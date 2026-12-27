@@ -15,8 +15,8 @@ def _profile(brand: Brand) -> dict:
     return {
         "brand": {
             "name": brand.name,
-            "primary_color": brand.primary_color,
-            "font": brand.font,
+            "primary_color": brand.primary_color or None,
+            "font": brand.font or None,
             "logo_url": f"/api/brand/logo?v={version}" if brand.logo else None,
         },
         "fonts": [{"value": key, "label": font["label"]} for key, font in BRAND_FONTS.items()],
@@ -31,7 +31,8 @@ def get_brand(store: BrandStore = Depends(get_brand_store)):
 
 @router.put("", response_model=BrandProfileResponse)
 def update_brand(req: BrandUpdateRequest, store: BrandStore = Depends(get_brand_store)):
-    return _profile(store.update(**req.model_dump(exclude_none=True)))
+    changes = {field: value or "" for field, value in req.model_dump(exclude_unset=True).items()}
+    return _profile(store.update(**changes))
 
 
 @router.delete("", response_model=BrandProfileResponse)

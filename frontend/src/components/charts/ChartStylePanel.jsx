@@ -80,7 +80,7 @@ export function ChartStylePanel({ onClose }) {
                   value={title}
                   placeholder="Automatyczny tytuł wg kolumn"
                   onChange={(e) => updateConfig({ title: e.target.value })}
-                  className="w-full px-2.5 py-1.5 border border-slate-200 rounded-lg text-xs outline-none focus:border-purple-500 bg-slate-50 focus:bg-white transition-colors"
+                  className="w-full px-2.5 py-1.5 border border-slate-200 rounded-lg text-xs outline-none focus:border-brand-500 bg-slate-50 focus:bg-white transition-colors"
                 />
               </div>
 
@@ -93,7 +93,7 @@ export function ChartStylePanel({ onClose }) {
                   value={xLabel}
                   placeholder="Domyślna nazwa kolumny X"
                   onChange={(e) => updateConfig({ xLabel: e.target.value })}
-                  className="w-full px-2.5 py-1.5 border border-slate-200 rounded-lg text-xs outline-none focus:border-purple-500 bg-slate-50 focus:bg-white transition-colors"
+                  className="w-full px-2.5 py-1.5 border border-slate-200 rounded-lg text-xs outline-none focus:border-brand-500 bg-slate-50 focus:bg-white transition-colors"
                 />
               </div>
 
@@ -106,7 +106,7 @@ export function ChartStylePanel({ onClose }) {
                   value={yLabel}
                   placeholder="Domyślna nazwa kolumny Y"
                   onChange={(e) => updateConfig({ yLabel: e.target.value })}
-                  className="w-full px-2.5 py-1.5 border border-slate-200 rounded-lg text-xs outline-none focus:border-purple-500 bg-slate-50 focus:bg-white transition-colors"
+                  className="w-full px-2.5 py-1.5 border border-slate-200 rounded-lg text-xs outline-none focus:border-brand-500 bg-slate-50 focus:bg-white transition-colors"
                 />
               </div>
             </div>
@@ -140,7 +140,7 @@ export function ChartStylePanel({ onClose }) {
                       style={{ backgroundColor: c.hex }}
                       className={`w-7 h-7 rounded-full transition-transform cursor-pointer ${
                         colorHex === c.hex
-                          ? "scale-115 ring-2 ring-purple-600 ring-offset-2"
+                          ? "scale-115 ring-2 ring-brand ring-offset-2"
                           : "hover:scale-105 opacity-90"
                       }`}
                       title={c.name}
@@ -180,7 +180,7 @@ export function ChartStylePanel({ onClose }) {
                       onClick={() => updateConfig({ palette: palKey })}
                       className={`p-1.5 rounded-lg border text-left flex flex-col gap-1 transition-all cursor-pointer ${
                         palette === palKey
-                          ? "border-purple-500 bg-purple-50/50"
+                          ? "border-brand-500 bg-brand-50/50"
                           : "border-slate-200 hover:border-slate-300 bg-white"
                       }`}
                     >
@@ -216,7 +216,7 @@ export function ChartStylePanel({ onClose }) {
                       onClick={() => updateConfig({ theme: th.id })}
                       className={`py-1.5 px-2 rounded-lg border text-center font-semibold text-[11px] flex items-center justify-center gap-1 transition-all cursor-pointer ${
                         theme === th.id
-                          ? "bg-purple-600 text-white border-purple-600 shadow-xs"
+                          ? "bg-brand text-on-brand border-brand shadow-xs"
                           : "bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100"
                       }`}
                     >
@@ -256,7 +256,7 @@ export function ChartStylePanel({ onClose }) {
                     onChange={(e) =>
                       updateConfig({ showGrid: e.target.checked })
                     }
-                    className="w-4 h-4 accent-purple-600 rounded cursor-pointer"
+                    className="w-4 h-4 accent-brand rounded cursor-pointer"
                   />
                 </label>
 
@@ -275,7 +275,7 @@ export function ChartStylePanel({ onClose }) {
                     onChange={(e) =>
                       updateConfig({ showValues: e.target.checked })
                     }
-                    className="w-4 h-4 accent-purple-600 rounded cursor-pointer"
+                    className="w-4 h-4 accent-brand rounded cursor-pointer"
                   />
                 </label>
               </div>
@@ -291,7 +291,7 @@ export function ChartStylePanel({ onClose }) {
                       onClick={() => updateConfig({ rotation: deg })}
                       className={`py-1.5 rounded-lg border font-semibold text-[11px] transition-all cursor-pointer ${
                         (rotation ?? 45) === deg
-                          ? "bg-purple-600 text-white border-purple-600 shadow-xs"
+                          ? "bg-brand text-on-brand border-brand shadow-xs"
                           : "bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100"
                       }`}
                     >
@@ -329,7 +329,7 @@ export function ChartStylePanel({ onClose }) {
                       onClick={() => updateConfig({ orientation: "vertical" })}
                       className={`py-1.5 px-2 rounded-lg border font-semibold text-[11px] flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
                         orientation !== "horizontal"
-                          ? "bg-purple-600 text-white border-purple-600 shadow-xs"
+                          ? "bg-brand text-on-brand border-brand shadow-xs"
                           : "bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100"
                       }`}
                     >
@@ -341,7 +341,7 @@ export function ChartStylePanel({ onClose }) {
                       }
                       className={`py-1.5 px-2 rounded-lg border font-semibold text-[11px] flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
                         orientation === "horizontal"
-                          ? "bg-purple-600 text-white border-purple-600 shadow-xs"
+                          ? "bg-brand text-on-brand border-brand shadow-xs"
                           : "bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100"
                       }`}
                     >
@@ -367,7 +367,7 @@ export function ChartStylePanel({ onClose }) {
                       onClick={() => updateConfig({ sortOrder: s.id })}
                       className={`py-1.5 px-2 rounded-lg border font-semibold text-[11px] flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
                         (sortOrder || "none") === s.id
-                          ? "bg-purple-600 text-white border-purple-600 shadow-xs"
+                          ? "bg-brand text-on-brand border-brand shadow-xs"
                           : "bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100"
                       }`}
                     >
@@ -394,7 +394,7 @@ export function ChartStylePanel({ onClose }) {
                       onClick={() => updateConfig({ limit: lim.id })}
                       className={`py-1.5 rounded-lg border font-semibold text-[11px] transition-all cursor-pointer ${
                         (limit || "all") === lim.id
-                          ? "bg-purple-600 text-white border-purple-600 shadow-xs"
+                          ? "bg-brand text-on-brand border-brand shadow-xs"
                           : "bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100"
                       }`}
                     >

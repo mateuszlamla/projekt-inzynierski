@@ -11,6 +11,11 @@
     "preview": "vite preview"
   },
   "dependencies": {
+    "@fontsource-variable/open-sans": "^6.0.1",
+    "@fontsource-variable/roboto": "^6.0.1",
+    "@fontsource/dejavu-sans": "^6.0.0",
+    "@fontsource/dejavu-serif": "^6.0.0",
+    "@fontsource/lato": "^6.0.1",
     "@monaco-editor/react": "^4.7.0",
     "@tailwindcss/vite": "^4.3.3",
     "axios": "^1.20.0",

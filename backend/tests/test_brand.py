@@ -29,8 +29,8 @@ def test_default_profile_and_fonts(client):
 
     assert body["brand"] == {
         "name": "",
-        "primary_color": "#0f766e",
-        "font": "dejavu-sans",
+        "primary_color": None,
+        "font": None,
         "logo_url": None,
     }
     assert [f["value"] for f in body["fonts"]] == list(BRAND_FONTS)
@@ -54,11 +54,19 @@ def test_update_changes_only_given_fields(client):
         {"primary_color": "#ff0000;} body{display:none"},
         {"font": "comic-sans"},
         {"name": "x" * 81},
+        {"name": None},
     ],
 )
 def test_invalid_values_are_rejected(client, payload):
     assert client.put(URL, json=payload).status_code == 422
-    assert client.get(URL).json()["brand"]["primary_color"] == "#0f766e"
+    assert client.get(URL).json()["brand"]["primary_color"] is None
+
+
+def test_null_restores_default_color_and_font(client):
+    client.put(URL, json={"name": "Firma", "primary_color": "#ff0000", "font": "lato"})
+    brand = client.put(URL, json={"primary_color": None, "font": None}).json()["brand"]
+
+    assert (brand["name"], brand["primary_color"], brand["font"]) == ("Firma", None, None)
 
 
 def test_profile_survives_restart(tmp_path):

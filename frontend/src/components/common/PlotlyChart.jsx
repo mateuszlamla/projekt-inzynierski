@@ -116,8 +116,8 @@ export function PlotlyChart({
     <div className={`relative w-full h-full flex flex-col ${className}`}>
       {isLoading && (
         <div className="absolute inset-0 bg-white/70 backdrop-blur-xs flex items-center justify-center z-10 rounded-xl">
-          <div className="flex items-center gap-2 text-xs font-semibold text-purple-700 bg-purple-50 px-3 py-1.5 rounded-lg border border-purple-200">
-            <span className="w-2 h-2 rounded-full bg-purple-600 animate-ping"></span>
+          <div className="flex items-center gap-2 text-xs font-semibold text-brand-700 bg-brand-50 px-3 py-1.5 rounded-lg border border-brand-200">
+            <span className="w-2 h-2 rounded-full bg-brand animate-ping"></span>
             Renderowanie wykresu...
           </div>
         </div>

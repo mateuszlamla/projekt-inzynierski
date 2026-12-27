@@ -356,7 +356,7 @@ export function DashboardTile({
 
     return (
         <div
-            className={`h-full w-full rounded-xl border shadow-xs flex flex-col overflow-hidden select-none transition-shadow ${isFilterSource ? "ring-2 ring-purple-500 border-purple-400" : ""
+            className={`h-full w-full rounded-xl border shadow-xs flex flex-col overflow-hidden select-none transition-shadow ${isFilterSource ? "ring-2 ring-brand-500 border-brand-400" : ""
                 } ${isDarkTile
                     ? "bg-slate-900 border-slate-800 text-slate-100"
                     : "bg-white border-slate-200 text-slate-800"
@@ -382,7 +382,7 @@ export function DashboardTile({
                                 : chartType.toUpperCase()}
                     </span>
                     {isFilterSource && (
-                        <span className="text-[10px] px-1.5 py-0.5 rounded bg-purple-100 text-purple-700 font-semibold shrink-0">
+                        <span className="text-[10px] px-1.5 py-0.5 rounded bg-brand-100 text-brand-700 font-semibold shrink-0">
                             🎯 Filtruje
                         </span>
                     )}
@@ -393,7 +393,7 @@ export function DashboardTile({
                         <button
                             type="button"
                             onClick={handleEditInCreator}
-                            className="text-[11px] px-1.5 py-0.5 rounded hover:bg-purple-100 text-slate-400 hover:text-purple-700 transition-colors cursor-pointer"
+                            className="text-[11px] px-1.5 py-0.5 rounded hover:bg-brand-100 text-slate-400 hover:text-brand-700 transition-colors cursor-pointer"
                             title="Otwórz i edytuj w Kreatorze Wykresów"
                         >
                             ✎
