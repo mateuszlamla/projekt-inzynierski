@@ -106,9 +106,27 @@ def _all_steps(registry: DatasetRegistry, file_id: str) -> list[str]:
     before = []
     if manager.recipe:
         before = _all_steps(registry, manager.recipe["sources"][0])
-        before.append(describe_step(manager.recipe["operation"]))
+        operation = describe_step(manager.recipe["operation"])
+        if manager.recipe["operation"]["type"] == "join":
+            operation = _describe_join(registry, manager.recipe, operation)
+        before.append(operation)
     own = [describe_step(s) for s in manager.pipeline_steps if s.get("enabled", True)]
     return before + own
+
+
+def _describe_join(registry: DatasetRegistry, recipe: dict, description: str) -> str:
+    """Dopisuje do połączenia drugi plik i kroki, które przeszedł przed połączeniem."""
+    right = recipe["sources"][1]
+    names = [registry.get(root).file_name for root in _uploaded_sources(registry, right)]
+    steps = _all_steps(registry, right)
+    after = f" (po krokach: {'; '.join(steps)})" if steps else ""
+    return f"{description}, z plikiem {' i '.join(names)}{after}"
+
+
+def _letter(index: int) -> str:
+    """A, B, …, Z, AA, AB, …"""
+    head, tail = divmod(index, 26)
+    return (_letter(head - 1) if head else "") + chr(ord("A") + tail)
 
 
 def _dataset_summary(registry: DatasetRegistry, file_id: str) -> dict:
@@ -162,7 +180,21 @@ def _report_datasets(req: ReportRequest, registry: DatasetRegistry) -> list[dict
         except AppError:
             # Źródło usunięte: zostaje sam zbiór pochodny (nieznany req.file_id da 404 niżej)
             continue
-    return [_dataset_summary(registry, file_id) for file_id in dict.fromkeys(roots + used)]
+    summaries = [_dataset_summary(registry, file_id) for file_id in dict.fromkeys(roots + used)]
+    uploaded = [s for s in summaries if not registry.get(s["file_id"]).recipe]
+    # Krótkie oznaczenia zamiast nazw typu „plik.csv → filtr → filtr”: tabela i sekcje
+    # pokazują kroki, które odróżniają gałęzie
+    derived = 0
+    for summary in summaries:
+        if summary in uploaded:
+            if len(uploaded) > 1:
+                summary["label"] = summary["file_name"]
+            else:
+                summary["label"] = "Zbiór" if summary["steps"] else "Pełny zbiór"
+        else:
+            summary["label"] = _letter(derived)
+            derived += 1
+    return summaries
 
 
 def _text(section: TextSection, registry: DatasetRegistry) -> dict:

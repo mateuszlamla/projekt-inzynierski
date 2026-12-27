@@ -78,6 +78,7 @@ h1 {
   font-size: 20pt;
   line-height: 1.2;
   string-set: report-title content();
+  overflow-wrap: anywhere;
 }
 
 .meta {
@@ -85,14 +86,6 @@ h1 {
   color: var(--color-muted);
 }
 
-/* Podsumowanie zbioru danych w nagłówku */
-.dataset {
-  display: flex;
-  gap: 10mm;
-  margin: 5mm 0 0;
-}
-
-.dataset dt,
 .metrics dt {
   font-size: 7.5pt;
   text-transform: uppercase;
@@ -100,26 +93,38 @@ h1 {
   color: var(--color-muted);
 }
 
-.dataset dd,
 .metrics dd {
   margin: 0;
   font-weight: bold;
+}
+
+/* Podsumowanie zbiorów danych w nagłówku */
+.datasets {
+  margin-top: 5mm;
+}
+
+.datasets .label {
+  font-weight: bold;
+  overflow-wrap: anywhere;
+}
+
+/* Selektor z tabelą, bo ogólne style komórek stoją niżej i wyrównują do lewej */
+table.datasets .num {
+  text-align: right;
+  white-space: nowrap;
+}
+
+.source-file {
+  margin: 2mm 0 0;
+  font-size: 8.5pt;
+  color: var(--color-muted);
+  overflow-wrap: anywhere;
 }
 
 .section-source {
   margin: 0 0 3mm;
   font-size: 8.5pt;
   color: var(--color-muted);
-}
-
-.steps-title {
-  margin: 4mm 0 1mm;
-  font-weight: bold;
-}
-
-.steps {
-  margin: 0;
-  padding-left: 5mm;
 }
 
 /* Sekcje numerowane w kolejności występowania */

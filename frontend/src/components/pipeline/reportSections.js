@@ -131,10 +131,11 @@ export function moveItem(items, index, offset) {
  * Żądanie raportu z pozycji w ustalonej kolejności. Pomija wyłączone węzły, węzły
  * jeszcze nieobliczone lub nieobsługiwane oraz puste akapity.
  */
-// Tytuł używany, gdy użytkownik nie wpisał własnego: nazwa zbioru danych zamiast ogólnego
-// „Raport z analizy danych”, który powtarzałby podpis nad tytułem w PDF
-export function defaultReportTitle(fileId) {
-  return fileId ? `Raport: ${fileId}` : "Raport";
+// Tytuł używany, gdy użytkownik nie wpisał własnego: sama nazwa zbioru bez rozszerzenia,
+// bo nad tytułem w PDF jest już podpis „Raport z analizy danych”
+export function defaultReportTitle(fileName) {
+  // Podkreślenia na spacje, żeby długa nazwa łamała się między słowami
+  return fileName ? fileName.replace(/\.(csv|json)$/i, "").replace(/_/g, " ") : "Raport";
 }
 
 export function buildReportRequest(title, items, nodes, datasetName = (id) => id) {
@@ -172,10 +173,11 @@ export function buildReportRequest(title, items, nodes, datasetName = (id) => id
   // żeby nie sugerował, że cały raport dotyczy jednego z wariantów
   const fileIds = [...new Set(sections.map((s) => s.request?.file_id).filter(Boolean))];
   const names = fileIds.map(datasetName);
-  const titleName =
-    names.length > 1 ? [...new Set(names.map((n) => n.split(" → ")[0]))].join(", ") : names[0];
+  const titleName = [...new Set(names.map((n) => n.split(" → ")[0]))]
+    .map(defaultReportTitle)
+    .join(", ");
   return {
-    title: title?.trim() || defaultReportTitle(titleName),
+    title: title?.trim() || titleName || defaultReportTitle(),
     file_id: fileId,
     sections,
   };

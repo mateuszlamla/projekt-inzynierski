@@ -31,21 +31,26 @@
       <h1>{{ title }}</h1>
       <p class="meta">Wygenerowano: {{ generated_at }}</p>
 
-      {% for dataset in datasets %}
-      <dl class="dataset">
-        <div><dt>Zbiór danych</dt><dd>{{ dataset.file_name }}</dd></div>
-        <div><dt>Wiersze</dt><dd>{{ dataset.rows | number }}</dd></div>
-        <div><dt>Kolumny</dt><dd>{{ dataset.columns | number }}</dd></div>
-      </dl>
-      {% if dataset.steps %}
-      <p class="steps-title">Kroki czyszczenia danych</p>
-      <ol class="steps">
-        {% for step in dataset.steps %}
-        <li>{{ step }}</li>
-        {% endfor %}
-      </ol>
+      {% if datasets %}
+      <table class="datasets">
+        <thead>
+          <tr><th>Dane</th><th>Kroki czyszczenia danych</th><th class="num">Wiersze</th><th class="num">Kolumny</th></tr>
+        </thead>
+        <tbody>
+          {% for dataset in datasets %}
+          <tr>
+            <td class="label">{{ dataset.label }}</td>
+            <td>{% for step in dataset.steps %}<div>{{ step }}</div>{% else %}—{% endfor %}</td>
+            <td class="num">{{ dataset.rows | number }}</td>
+            <td class="num">{{ dataset.columns | number }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+      {# Przy jednym wgranym pliku jego nazwa nie mieści się w tabeli, więc stoi pod nią #}
+      {% set single = datasets | selectattr("label", "in", ["Pełny zbiór", "Zbiór"]) | list %}
+      {% if single %}<p class="source-file">Plik: {{ single[0].file_name }}</p>{% endif %}
       {% endif %}
-      {% endfor %}
     </header>
 
     <main>
@@ -53,7 +58,7 @@
       <section class="section section--{{ section.kind }}">
         {% if section.heading %}<h2>{{ section.heading }}</h2>{% endif %}
         {% if section.source %}
-        <p class="section-source">Dane: {{ section.source.file_name }} (liczba wierszy: {{ section.source.rows | number }})</p>
+        <p class="section-source">Dane: {{ section.source.label }}{% if section.source.steps %} ({{ section.source.steps | join("; ") }}){% endif %}, liczba wierszy: {{ section.source.rows | number }}</p>
         {% endif %}
         {% include "sections/" ~ section.kind ~ ".html" %}
         {% if section.ai %}{% include "sections/ai.html" %}{% endif %}
