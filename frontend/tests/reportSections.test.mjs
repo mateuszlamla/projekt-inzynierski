@@ -182,3 +182,21 @@ test("żądanie opisu AI zawiera typ sekcji i wynik węzła", () => {
     section: { type: "bar_chart", request: barRequest },
   });
 });
+
+test("przy sekcjach z kilku zbiorów tytuł bierze nazwę wgranego pliku", () => {
+  const filtered = {
+    ...nodes[2],
+    id: "filtered",
+    data: { request: { ...nodes[2].data.request, file_id: "filter-1" } },
+  };
+  const names = { "filter-1": "dane.csv → filtr", "dane.csv": "dane.csv" };
+
+  const request = buildReportRequest(
+    "",
+    [nodeItem("filtered"), nodeItem("stats")],
+    [...nodes, filtered],
+    (id) => names[id],
+  );
+
+  assert.equal(request.title, "Raport: dane.csv");
+});

@@ -6,6 +6,7 @@ from app.schemas.reports import ReportRequest, ReportSection
 from app.services.datasets.registry import DatasetRegistry
 from app.services.formatting import format_number
 from app.services.reports.builder import build_report, describe_step
+from app.services.reports.renderer import render_report_html
 from tests.conftest import SALES_CSV
 
 NBSP = " "
@@ -44,10 +45,39 @@ def test_format_number(value, expected):
     assert format_number(value) == expected
 
 
+def _stats(file_id):
+    return {"type": "descriptive", "request": {"file_id": file_id, "columns": None}}
+
+
+def test_header_shows_uploaded_file_when_first_section_uses_filtered_data(loaded):
+    params = {"column": "region", "operator": "eq", "value": "Kraków"}
+    filtered = loaded.transform({"type": "filter", "params": params}, ["sprzedaz.csv"]).file_id
+    req = _report(file_id=filtered, sections=[_stats(filtered), _stats("sprzedaz.csv")])
+
+    report = build_report(req, loaded)
+
+    assert [(d["file_id"], d["rows"]) for d in report["datasets"]] == [
+        ("sprzedaz.csv", 4),
+        (filtered, 2),
+    ]
+    assert report["datasets"][0]["steps"] == []
+    assert report["datasets"][1]["steps"] == ["Filtr: region = Kraków"]
+    assert [s["source"]["file_id"] for s in report["sections"]] == [filtered, "sprzedaz.csv"]
+    html = render_report_html(report)
+    assert f"Dane: {report['datasets'][1]['file_name']} (liczba wierszy: 2)" in html
+
+
+def test_single_dataset_sections_are_not_labelled(loaded):
+    report = build_report(_report(sections=[_stats("sprzedaz.csv")]), loaded)
+
+    assert len(report["datasets"]) == 1
+    assert "source" not in report["sections"][0]
+
+
 def test_dataset_summary_lists_cleaning_steps(loaded):
     loaded.get("sprzedaz.csv").add_step("drop_nulls", {"columns": ["sprzedaz"]})
 
-    dataset = build_report(_report(), loaded)["dataset"]
+    dataset = build_report(_report(), loaded)["datasets"][0]
 
     assert dataset == {
         "file_id": "sprzedaz.csv",
@@ -61,7 +91,7 @@ def test_dataset_summary_lists_cleaning_steps(loaded):
 def test_dataset_summary_after_restart_has_no_steps(loaded):
     restarted = DatasetRegistry(loaded.storage_dir)
 
-    dataset = build_report(_report(), restarted)["dataset"]
+    dataset = build_report(_report(), restarted)["datasets"][0]
 
     assert dataset["rows"] == 4
     assert dataset["steps"] == []
@@ -75,7 +105,7 @@ def test_unknown_dataset_raises(registry):
 def test_report_without_dataset(registry):
     report = build_report(ReportRequest(title="Notatka"), registry)
 
-    assert report == {"title": "Notatka", "dataset": None, "sections": []}
+    assert report == {"title": "Notatka", "datasets": [], "sections": []}
 
 
 def test_text_section_splits_paragraphs(loaded):
