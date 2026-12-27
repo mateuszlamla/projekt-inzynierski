@@ -6,7 +6,12 @@ from app.main import app
 from app.schemas.reports import AiDescriptionRequest, ReportRequest
 from app.services.ai.base import ResultDescriber
 from app.services.reports.builder import build_report, describe_section
-from app.services.reports.facts import MAX_CHART_POINTS, chart_facts, polish_numbers
+from app.services.reports.facts import (
+    MAX_CHART_POINTS,
+    chart_facts,
+    polish_numbers,
+    small_groups_warning,
+)
 from tests.conftest import SALES_CSV
 
 
@@ -223,6 +228,33 @@ def test_long_line_series_is_sampled_evenly():
     assert points[-1] == {"x": "99", "y": "99"}
     assert facts["maksimum"] == {"x": "99", "y": "99"}
     assert facts["liczba_punktow"] == "100"
+
+
+def test_bar_facts_have_row_counts_and_warn_about_small_groups():
+    facts = chart_facts(
+        "słupkowy",
+        "rok",
+        "cena",
+        ["1998", "2019"],
+        [19990.0, 16718.9],
+        rows=[1, 1286],
+        warn_small_groups=True,
+    )
+
+    assert facts["maksimum"] == {"x": "1998", "y": "19\xa0990", "liczba_wierszy": "1"}
+    assert facts["punkty"][1]["liczba_wierszy"] == "1286"
+    assert facts["zastrzezenia"] == [
+        "Mniej niż 5 wierszy mają słupki: 1998 (wierszy: 1). Ich wartości mogą być przypadkowe."
+    ]
+
+
+def test_long_list_of_small_groups_is_shortened():
+    x = [str(i) for i in range(12)]
+
+    warning = small_groups_warning(x, [1] * 12)
+
+    assert "9 (wierszy: 1) i 2 innych." in warning
+    assert small_groups_warning(x, [5] * 12) is None
 
 
 def test_polish_numbers_keeps_text_and_booleans():

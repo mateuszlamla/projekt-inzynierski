@@ -8,10 +8,11 @@ from app.exceptions import InvalidRequestError
 from app.services.formatting import format_number
 
 TOP_VALUES_LIMIT = 5
-# Od takiej różnicy średniej i mediany (w odchyleniach std.) rozkład opisujemy jako skośny
-SKEW_THRESHOLD = 0.2
+# Od takiego współczynnika skośności (co do wartości bezwzględnej) rozkład opisujemy jako skośny.
+# Różnica średniej i mediany nie wystarcza: myli ją np. kolumna z dwoma skupiskami wartości.
+SKEW_THRESHOLD = 1.0
 
-NUMERIC_STATS = ["count", "missing", "mean", "std", "min", "q1", "median", "q3", "max"]
+NUMERIC_STATS = ["count", "missing", "mean", "std", "min", "q1", "median", "q3", "max", "skew"]
 CATEGORICAL_STATS = ["count", "missing", "unique"]
 
 
@@ -40,6 +41,7 @@ def _numeric_exprs(idx: int, col: str, dtype: pl.DataType) -> list[pl.Expr]:
         "median": base.median(),
         "q3": base.quantile(0.75, interpolation="linear"),
         "max": base.max(),
+        "skew": base.cast(pl.Float64).skew(),
     }
     return [expr.alias(f"{idx}:{name}") for name, expr in exprs.items()]
 
@@ -83,24 +85,18 @@ def _interpret(rows_count: int, numeric: list[dict], categorical: list[dict]) ->
     else:
         text = "Opisane kolumny nie mają braków danych."
 
-    def skew(column: dict) -> float:
-        # Różnica średniej i mediany w odchyleniach standardowych, zawsze od -1 do 1
-        if not column["std"] or column["mean"] is None:
-            return 0.0
-        return (column["mean"] - column["median"]) / column["std"]
-
-    skewed = max(numeric, key=lambda c: abs(skew(c)), default=None)
-    if skewed is not None and abs(skew(skewed)) >= SKEW_THRESHOLD:
-        relation, effect = (
-            ("większa", "zawyżają ją wysokie wartości")
-            if skew(skewed) > 0
-            else ("mniejsza", "zaniżają ją niskie wartości")
+    skewed = max(numeric, key=lambda c: abs(c["skew"] or 0), default=None)
+    if skewed is not None and abs(skewed["skew"] or 0) >= SKEW_THRESHOLD:
+        direction, extreme, value = (
+            ("wyższe", "maksimum", skewed["max"])
+            if skewed["skew"] > 0
+            else ("niższe", "minimum", skewed["min"])
         )
         text += (
-            f" Najbardziej skośny rozkład ma kolumna {skewed['column']}: średnia "
-            f"({format_number(skewed['mean'])}) jest {relation} od mediany "
-            f"({format_number(skewed['median'])}), co sugeruje, że "
-            f"{effect}."
+            f" Najbardziej skośny rozkład ma kolumna {skewed['column']} (współczynnik skośności "
+            f"{format_number(skewed['skew'])}): nieliczne wartości są dużo {direction} od "
+            f"pozostałych ({extreme} {format_number(value)} przy medianie "
+            f"{format_number(skewed['median'])})."
         )
     return text
 
@@ -109,7 +105,8 @@ def describe(lf: pl.LazyFrame, columns: list[str] | None = None) -> dict[str, An
     """
     Oblicza statystyki opisowe dla wybranych kolumn (domyślnie wszystkich).
 
-    Kolumny liczbowe: liczność, braki, średnia, odchylenie standardowe, min, kwartyle, mediana, max.
+    Kolumny liczbowe: liczność, braki, średnia, odchylenie standardowe, min, kwartyle, mediana, max,
+    współczynnik skośności.
     Pozostałe kolumny (tekst, wartości logiczne, daty): liczność, braki, liczba unikalnych
     wartości i najczęstsze wartości.
 

@@ -142,6 +142,7 @@ def _bar_chart(section: BarChartSection, registry: DatasetRegistry) -> dict:
             **result["data"],
             aggregation=agg_name,
             count_key="liczba_slupkow",
+            warn_small_groups=req.aggregation in ("mean", "median"),
         ),
     }
 

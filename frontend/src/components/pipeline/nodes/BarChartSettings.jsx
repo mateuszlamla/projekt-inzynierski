@@ -281,7 +281,7 @@ export function BarChartSettings({ node, connections, nodes, updateNodeData }) {
                     onChange={(e) => setSortOrder(e.target.value)}
                     className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-purple-500 bg-white"
                   >
-                    <option value="none">Brak (Kolejność w pliku)</option>
+                    <option value="none">Domyślne (liczby i daty rosnąco)</option>
                     <option value="desc">Od największych (Malejąco)</option>
                     <option value="asc">Od najmniejszych (Rosnąco)</option>
                     <option value="alpha">Alfabetycznie (Kategoria A-Z)</option>
