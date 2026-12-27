@@ -43,6 +43,23 @@ def test_bar_chart_returns_image_code_and_summary(client, upload):
     assert body["summary"]["categories_count"] == 4
 
 
+def test_bar_chart_orders_numeric_x_and_counts_rows(client, upload):
+    upload(b"rok,cena\n2019,10\n2001,20\n2020,30\n2019,30\n2010,\n", "lata.csv")
+    body = {"file_id": "lata.csv", "x_col": "rok", "y_col": "cena", "aggregation": "mean"}
+
+    default = client.post("/plot/bar", json=body).json()
+    by_value = client.post("/plot/bar", json={**body, "sort_order": "desc"}).json()
+
+    # Rok 2010 nie ma ceny, więc nie ma też słupka
+    assert default["data"] == {
+        "x": ["2001", "2019", "2020"],
+        "y": [20.0, 20.0, 30.0],
+        "rows": [1, 2, 1],
+    }
+    assert "grouped.sort(by='rok', descending=False)" in default["code"]
+    assert by_value["data"]["x"][0] == "2020"
+
+
 def test_bar_chart_legacy_get(client, upload):
     upload(AGGREGATION_CSV, "agg.csv")
     res = client.get(

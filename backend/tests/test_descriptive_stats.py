@@ -83,7 +83,7 @@ class TestDescriptiveStats(unittest.TestCase):
 
         self.assertEqual(stats["count"], 0)
         self.assertEqual(stats["missing"], 5)
-        for name in ["mean", "std", "min", "q1", "median", "q3", "max"]:
+        for name in ["mean", "std", "min", "q1", "median", "q3", "max", "skew"]:
             self.assertIsNone(stats[name], name)
 
     def test_single_value_has_no_std(self):
@@ -136,7 +136,29 @@ class TestDescriptiveStats(unittest.TestCase):
         text = describe(lf)["interpretation"]
 
         self.assertIn("w 1 z 3 opisanych kolumn, najwięcej w kolumnie b (20% wierszy)", text)
-        self.assertIn("kolumna a: średnia (20,8) jest większa od mediany (1)", text)
+        self.assertIn("kolumna a (współczynnik skośności 1,5)", text)
+        self.assertIn("dużo wyższe od pozostałych (maksimum 100 przy medianie 1)", text)
+
+    def test_interpretation_names_left_skew(self):
+        lf = pl.DataFrame({"a": [1, 100, 100, 100, 100]}).lazy()
+
+        text = describe(lf)["interpretation"]
+
+        self.assertIn("dużo niższe od pozostałych (minimum 1 przy medianie 100)", text)
+
+    def test_two_clusters_are_not_called_skewed(self):
+        # Średnia (60) jest daleko od mediany (100), ale rozkład nie ma długiego ogona
+        lf = pl.DataFrame({"podatek": [0] * 40 + [100] * 60}).lazy()
+
+        result = describe(lf)
+
+        self.assertAlmostEqual(result["numeric"][0]["skew"], -0.408, places=3)
+        self.assertEqual(result["interpretation"], "Opisane kolumny nie mają braków danych.")
+
+    def test_constant_column_has_no_skew(self):
+        stats = self._numeric(describe(pl.DataFrame({"x": [3, 3, 3]}).lazy()), "x")
+
+        self.assertIsNone(stats["skew"])
 
     def test_interpretation_without_missing_and_skew(self):
         text = describe(pl.DataFrame({"c": [1, 2, 3]}).lazy())["interpretation"]

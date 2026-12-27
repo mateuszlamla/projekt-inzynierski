@@ -66,6 +66,14 @@ def test_describer_sends_heading_and_facts_as_json():
     assert kwargs["timeout"] == 30
 
 
+def test_describer_keeps_long_numbers_together():
+    client = _client("Średnio 16 582,829 wobec 1 234 567, a w 2020 128 wierszy.")
+
+    text = LlmDescriber(client, "gemma3:4b").describe("Test", {})
+
+    assert text == "Średnio 16\xa0582,829 wobec 1\xa0234\xa0567, a w 2020 128 wierszy."
+
+
 @pytest.mark.parametrize(
     ("error", "message_part"),
     [

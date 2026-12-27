@@ -1,4 +1,5 @@
 import json
+import re
 
 import openai
 
@@ -6,6 +7,9 @@ from app.constants.system_prompts import DESCRIBE_RESULTS_PROMPT
 from app.exceptions import ServiceUnavailableError
 from app.services.ai.base import ResultDescriber
 from app.utils.llm_call import generate_text
+
+# Liczba z tysiącami oddzielonymi zwykłą spacją, np. "16 582,829"
+SPACED_NUMBER = re.compile(r"(?<!\d)\d{1,3}(?: \d{3})+(?!\d)")
 
 
 class LlmDescriber(ResultDescriber):
@@ -54,4 +58,6 @@ class LlmDescriber(ResultDescriber):
             raise ServiceUnavailableError("Model językowy zwrócił pustą odpowiedź.") from exc
 
         # Mniejsze modele mimo instrukcji czasem pogrubiają tekst w Markdown
-        return text.replace("**", "").replace("__", "")
+        text = text.replace("**", "").replace("__", "")
+        # Twarda spacja, żeby liczba nie dzieliła się między dwa wiersze
+        return SPACED_NUMBER.sub(lambda m: m.group().replace(" ", "\u00a0"), text)

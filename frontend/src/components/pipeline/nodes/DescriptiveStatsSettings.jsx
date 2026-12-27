@@ -21,6 +21,7 @@ const NUMERIC_COLUMNS = [
   { key: "median", label: "Mediana" },
   { key: "q3", label: "Q3" },
   { key: "max", label: "Max" },
+  { key: "skew", label: "Skośność" },
 ];
 
 export function DescriptiveStatsSettings({
