@@ -1,6 +1,8 @@
-/* Tokeny wyglądu raportu. Później nadpisywane kolorami i czcionką marki klienta. */
+/* Tokeny wyglądu raportu. Kolor główny i czcionkę nadpisuje marka klienta (report.html). */
 :root {
   --color-primary: #0f766e;
+  /* Kolor główny w tekście, przyciemniony, gdy na białym tle byłby nieczytelny */
+  --color-primary-text: #0f766e;
   --color-text: #0f172a;
   --color-muted: #64748b;
   --color-border: #e2e8f0;
@@ -49,12 +51,26 @@ body {
   border-bottom: 1.5pt solid var(--color-primary);
 }
 
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 4mm;
+  margin-bottom: 6mm;
+  font-size: 12pt;
+  font-weight: bold;
+}
+
+.brand img {
+  max-width: 60mm;
+  max-height: 16mm;
+}
+
 .eyebrow {
   margin: 0 0 2mm;
   font-size: 8pt;
   letter-spacing: 0.08em;
   text-transform: uppercase;
-  color: var(--color-primary);
+  color: var(--color-primary-text);
 }
 
 h1 {
@@ -112,7 +128,7 @@ main {
 h2 {
   margin: 0 0 3mm;
   font-size: 13pt;
-  color: var(--color-primary);
+  color: var(--color-primary-text);
   break-after: avoid;
 }
 

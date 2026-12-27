@@ -5,10 +5,28 @@
     <title>{{ title }}</title>
     <style>
 {% include "report.css" %}
+
+/* Marka klienta */
+:root {
+  --color-primary: {{ brand.color }};
+  --color-primary-text: {{ brand.text_color }};
+  --font-body: {{ brand.font }};
+}
+
+@page {
+  @bottom-left { font-family: {{ brand.font }}; }
+  @bottom-right { font-family: {{ brand.font }}; }
+}
     </style>
   </head>
   <body>
     <header class="report-header">
+      {% if brand.logo or brand.name %}
+      <div class="brand">
+        {% if brand.logo %}<img src="{{ brand.logo }}" alt="Logo">{% endif %}
+        {% if brand.name %}<span>{{ brand.name }}</span>{% endif %}
+      </div>
+      {% endif %}
       <p class="eyebrow">Raport z analizy danych</p>
       <h1>{{ title }}</h1>
       <p class="meta">Wygenerowano: {{ generated_at }}</p>

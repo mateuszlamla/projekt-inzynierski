@@ -5,11 +5,12 @@ WORKDIR /app
 ENV PYTHONUNBUFFERED=1 \
     PYTHONDONTWRITEBYTECODE=1
 
-# Biblioteki systemowe WeasyPrint (generowanie PDF) i czcionka z polskimi znakami;
-# obraz slim nie ma żadnych czcionek
+# Biblioteki systemowe WeasyPrint (generowanie PDF) i czcionki z polskimi znakami, do wyboru
+# w profilu marki (app/constants/fonts.py); obraz slim nie ma żadnych czcionek
 RUN apt-get update \
     && apt-get install -y --no-install-recommends \
         libpango-1.0-0 libpangoft2-1.0-0 libharfbuzz-subset0 fonts-dejavu-core \
+        fonts-lato fonts-open-sans fonts-roboto-unhinted \
     && rm -rf /var/lib/apt/lists/*
 
 # Klient Docker CLI pozwalający backendowi uruchamiać kontenery Sandboxa przez docker.sock
