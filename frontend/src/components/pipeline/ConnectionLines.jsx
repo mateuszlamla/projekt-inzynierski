@@ -15,7 +15,7 @@ function getPortPosition(nodes, nodeId, isInput, portIndex = 0) {
 
 export function ConnectionLines({ nodes, edges, connecting, mousePos, onEdgeClick }) {
   return (
-    <svg className="absolute inset-0 w-full h-full pointer-events-none z-0">
+    <svg className="absolute inset-0 w-full h-full overflow-visible pointer-events-none z-0">
       {edges.map((edge) => {
         const start = getPortPosition(nodes, edge.source, false);
         const end = getPortPosition(nodes, edge.target, true, edge.targetPort ?? 0);

@@ -1,10 +1,19 @@
+import { useState } from "react";
 import { findSourceNode } from "../../hooks/useUpstreamDataset";
+import { usePipelineStore } from "../../store/usePipelineStore";
 import { Icons } from "./icons";
 import { NODE_SETTINGS } from "./nodeRegistry";
 
 export function NodeSettingsModal({ node, nodes, edges, updateNodeData, onClose, onDelete }) {
   const settings = NODE_SETTINGS[node.type];
   const SettingsComponent = settings?.component;
+  const renameNode = usePipelineStore((s) => s.renameNode);
+  // Pole może być na chwilę puste; węzeł zachowuje wtedy ostatnią nazwę
+  const [name, setName] = useState(node.label);
+  const changeName = (value) => {
+    setName(value);
+    if (value.trim()) renameNode(node.id, value.trim());
+  };
   // Węzeł wejściowy czeka na „Zastosuj”, więc ten nie dostanie danych
   const source = node.inputs === 1 ? findSourceNode(node.id, nodes, edges) : null;
 
@@ -37,7 +46,8 @@ export function NodeSettingsModal({ node, nodes, edges, updateNodeData, onClose,
             </label>
             <input
               type="text"
-              defaultValue={node.label}
+              value={name}
+              onChange={(e) => changeName(e.target.value)}
               className="w-full px-3 py-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-brand-accent bg-white"
             />
           </div>

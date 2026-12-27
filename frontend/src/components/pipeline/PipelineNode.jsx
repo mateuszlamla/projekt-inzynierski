@@ -61,7 +61,9 @@ export function PipelineNode({
             notice ??
             (node.data?.rowsCount != null
               ? rowsLabel(node.data.rowsCount)
-              : "2x klik by skonfigurować")}
+              : node.type === "table_view"
+                ? "2x klik, żeby zobaczyć dane"
+                : "2x klik by skonfigurować")}
         </div>
 
         {Array.from({ length: node.inputs }).map((_, idx) => (
