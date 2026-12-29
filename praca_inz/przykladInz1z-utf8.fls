@@ -1,6 +1,6 @@
-PWD c:\Users\kubol\Downloads\wersja-02-inz-wielo\wersja-02-inz-wielo
+PWD c:\Users\kubol\Documents\projekt-inzynierski\praca_inz
 INPUT C:\Users\kubol\AppData\Local\MiKTeX\miktex\data\le\pdftex\pdflatex.fmt
-INPUT c:\Users\kubol\Downloads\wersja-02-inz-wielo\wersja-02-inz-wielo\przykladInz1z-utf8.tex
+INPUT c:\Users\kubol\Documents\projekt-inzynierski\praca_inz\przykladInz1z-utf8.tex
 OUTPUT przykladInz1z-utf8.log
 INPUT .\projektInzynierskiMS1z.cls
 INPUT projektInzynierskiMS1z.cls
@@ -76,13 +76,13 @@ INPUT C:\Program Files\MiKTeX\tex\latex\epstopdf-pkg\epstopdf-base.sty
 INPUT C:\Program Files\MiKTeX\tex\latex\00miktex\epstopdf-sys.cfg
 INPUT C:\Program Files\MiKTeX\tex\latex\00miktex\epstopdf-sys.cfg
 INPUT C:\Program Files\MiKTeX\tex\latex\00miktex\epstopdf-sys.cfg
-INPUT .\PolSl.png
-INPUT .\PolSl.png
-INPUT .\PolSl.png
+INPUT .\media\PolSl.png
+INPUT .\media\PolSl.png
+INPUT .\media\PolSl.png
 OUTPUT przykladInz1z-utf8.pdf
-INPUT .\PolSl.png
-INPUT .\PolSl.png
-INPUT .\PolSl.png
+INPUT .\media\PolSl.png
+INPUT .\media\PolSl.png
+INPUT .\media\PolSl.png
 INPUT C:\Program Files\MiKTeX\fonts\tfm\public\pl\plr17.tfm
 INPUT C:\Program Files\MiKTeX\fonts\tfm\public\pl\plbx12.tfm
 INPUT C:\Program Files\MiKTeX\fonts\tfm\public\pl\plbx12.tfm

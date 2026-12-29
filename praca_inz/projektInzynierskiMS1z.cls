@@ -1254,7 +1254,7 @@ kieruj\k acy projektem: \@promotor
 \def\StonaTyt{\thispagestyle{empty}
 \hrule height-1cm
 	\begin{center}
-		\includegraphics[height=5cm]{PolSl}
+		\includegraphics[height=5cm]{media/PolSl}
 		\par
 		\smallskip
 		\par

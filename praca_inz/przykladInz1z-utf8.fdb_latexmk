@@ -1,5 +1,5 @@
 # Fdb version 4
-["pdflatex"] 1798552168.6666 "c:/Users/kubol/Downloads/wersja-02-inz-wielo/wersja-02-inz-wielo/przykladInz1z-utf8.tex" "przykladInz1z-utf8.pdf" "przykladInz1z-utf8" 1798552169.26208 0
+["pdflatex"] 1798552790.49547 "c:/Users/kubol/Documents/projekt-inzynierski/praca_inz/przykladInz1z-utf8.tex" "przykladInz1z-utf8.pdf" "przykladInz1z-utf8" 1798552791.09081 0
   "C:/Program Files/MiKTeX/fonts/enc/dvips/pl/plrm.enc" 958947240 1944 1845592c00bbe510359fd6887a83ff72 ""
   "C:/Program Files/MiKTeX/fonts/tfm/public/cm/cmr12.tfm" 1136765053 1288 655e228510b4c2a1abe905c368440826 ""
   "C:/Program Files/MiKTeX/fonts/tfm/public/pl/plbx12.tfm" 955577220 2112 e31d5b368c33d42906fcc26c9ca0a59c ""
@@ -52,14 +52,14 @@
   "C:/Program Files/MiKTeX/tex/latex/xcolor/xcolor.sty" 1729265222 55384 b454dec21c2d9f45ec0b793f0995b992 ""
   "C:/Users/kubol/AppData/Local/MiKTeX/fonts/map/pdftex/pdftex.map" 1798546516 164369 f6e5753220a76e5018280335ada4eb7c ""
   "C:/Users/kubol/AppData/Local/MiKTeX/miktex/data/le/pdftex/pdflatex.fmt" 1769520443 13323420 5dc6960853344ee702881e90c559a4ec ""
-  "PolSl.png" 1798462994 17979 56636b29e6922d422f7d80735d207041 ""
-  "c:/Users/kubol/Downloads/wersja-02-inz-wielo/wersja-02-inz-wielo/przykladInz1z-utf8.tex" 1798552167 4336 687e9c97dcd77b8a9fa1fbfcc3305da5 ""
-  "projektInzynierskiMS1z.cls" 1798462994 50774 ccfbc13217dc081c286c1e2e6d12b90b ""
-  "przykladInz1z-utf8.aux" 1798552169 5912 6773605e13402d3433b72158959ac218 "pdflatex"
-  "przykladInz1z-utf8.lof" 1798552169 0 d41d8cd98f00b204e9800998ecf8427e "pdflatex"
-  "przykladInz1z-utf8.lol" 1798552169 0 d41d8cd98f00b204e9800998ecf8427e "pdflatex"
-  "przykladInz1z-utf8.tex" 1798552167 4336 687e9c97dcd77b8a9fa1fbfcc3305da5 ""
-  "przykladInz1z-utf8.toc" 1798552169 3909 1c49f3b3e2f6ecac621c287b247b73f3 "pdflatex"
+  "c:/Users/kubol/Documents/projekt-inzynierski/praca_inz/przykladInz1z-utf8.tex" 1798552763 4342 875ea8ee9e7127d46321522be1b05b54 ""
+  "media/PolSl.png" 1798462994 17979 56636b29e6922d422f7d80735d207041 ""
+  "projektInzynierskiMS1z.cls" 1798552763 50780 a1fdc0f182b58110fafc57cbab806260 ""
+  "przykladInz1z-utf8.aux" 1798552790 5912 6773605e13402d3433b72158959ac218 "pdflatex"
+  "przykladInz1z-utf8.lof" 1798552790 0 d41d8cd98f00b204e9800998ecf8427e "pdflatex"
+  "przykladInz1z-utf8.lol" 1798552790 0 d41d8cd98f00b204e9800998ecf8427e "pdflatex"
+  "przykladInz1z-utf8.tex" 1798552763 4342 875ea8ee9e7127d46321522be1b05b54 ""
+  "przykladInz1z-utf8.toc" 1798552790 3909 1c49f3b3e2f6ecac621c287b247b73f3 "pdflatex"
   (generated)
   "przykladInz1z-utf8.aux"
   "przykladInz1z-utf8.lof"
