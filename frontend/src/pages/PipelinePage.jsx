@@ -6,7 +6,9 @@ import { NodeSettingsModal } from "../components/pipeline/NodeSettingsModal";
 import { NODE_WIDTH } from "../components/pipeline/nodeRegistry";
 import { PipelineNode } from "../components/pipeline/PipelineNode";
 import { dropOutdatedResults, isOutdated } from "../hooks/useUpstreamDataset";
-import { usePipelineStore } from "../store/usePipelineStore";
+import { MAX_ZOOM, MIN_ZOOM, usePipelineStore } from "../store/usePipelineStore";
+
+const ZOOM_STEP = 0.25;
 
 export default function PipelinePage() {
   const {
@@ -21,6 +23,9 @@ export default function PipelinePage() {
     pan,
     panBy,
     setPan,
+    zoom,
+    zoomBy,
+    clearPipeline,
   } = usePipelineStore();
 
   const [draggingNode, setDraggingNode] = useState(null);
@@ -35,10 +40,18 @@ export default function PipelinePage() {
   const worldRef = useRef(null);
   const lastPointer = useRef({ x: 0, y: 0 });
 
-  // Pozycja kursora we współrzędnych planszy, czyli z uwzględnieniem przesunięcia
+  // Pozycja kursora we współrzędnych planszy, czyli z uwzględnieniem przesunięcia i skali
   const toCanvas = (e) => {
     const rect = canvasRef.current.getBoundingClientRect();
-    return { x: e.clientX - rect.left - pan.x, y: e.clientY - rect.top - pan.y };
+    return {
+      x: (e.clientX - rect.left - pan.x) / zoom,
+      y: (e.clientY - rect.top - pan.y) / zoom,
+    };
+  };
+
+  const zoomFromCenter = (step) => {
+    const { width, height } = canvasRef.current.getBoundingClientRect();
+    zoomBy(step, { x: width / 2, y: height / 2 });
   };
 
   // Przeciągnięcie pustego tła (albo środkowym przyciskiem) przesuwa planszę
@@ -60,9 +73,15 @@ export default function PipelinePage() {
   const showAllNodes = () => {
     if (nodes.length === 0) return setPan({ x: 0, y: 0 });
     setPan({
-      x: 40 - Math.min(...nodes.map((n) => n.x)),
-      y: 40 - Math.min(...nodes.map((n) => n.y)),
+      x: 40 - Math.min(...nodes.map((n) => n.x)) * zoom,
+      y: 40 - Math.min(...nodes.map((n) => n.y)) * zoom,
     });
+  };
+
+  const handleClear = () => {
+    if (window.confirm("Usunąć wszystkie węzły i połączenia? Tej operacji nie można cofnąć.")) {
+      clearPipeline();
+    }
   };
 
   // Po zmianie pliku lub połączeń stare wykresy i analizy nie mogą trafić do raportu
@@ -75,7 +94,10 @@ export default function PipelinePage() {
     const handleMouseMove = (e) => {
       if (!canvasRef.current) return;
       const rect = canvasRef.current.getBoundingClientRect();
-      setMousePos({ x: e.clientX - rect.left - pan.x, y: e.clientY - rect.top - pan.y });
+      setMousePos({
+        x: (e.clientX - rect.left - pan.x) / zoom,
+        y: (e.clientY - rect.top - pan.y) / zoom,
+      });
 
       if (panning) {
         panBy(e.clientX - lastPointer.current.x, e.clientY - lastPointer.current.y);
@@ -85,8 +107,8 @@ export default function PipelinePage() {
       if (draggingNode) {
         updateNodePosition(
           draggingNode.id,
-          e.clientX - draggingNode.offsetX,
-          e.clientY - draggingNode.offsetY,
+          e.clientX / zoom - draggingNode.offsetX,
+          e.clientY / zoom - draggingNode.offsetY,
         );
       }
     };
@@ -103,7 +125,7 @@ export default function PipelinePage() {
       window.removeEventListener("mousemove", handleMouseMove);
       window.removeEventListener("mouseup", handleMouseUp);
     };
-  }, [draggingNode, updateNodePosition, panning, panBy, pan]);
+  }, [draggingNode, updateNodePosition, panning, panBy, pan, zoom]);
 
   const handleCanvasDragOver = (e) => {
     e.preventDefault();
@@ -136,8 +158,8 @@ export default function PipelinePage() {
 
     setDraggingNode({
       id: nodeId,
-      offsetX: e.clientX - node.x,
-      offsetY: e.clientY - node.y,
+      offsetX: e.clientX / zoom - node.x,
+      offsetY: e.clientY / zoom - node.y,
     });
   };
 
@@ -189,7 +211,7 @@ export default function PipelinePage() {
         }`}
         style={{
           backgroundImage: "radial-gradient(var(--color-canvas-dot) 1.2px, transparent 1.2px)",
-          backgroundSize: "24px 24px",
+          backgroundSize: `${24 * zoom}px ${24 * zoom}px`,
           backgroundPosition: `${pan.x}px ${pan.y}px`,
         }}
       >
@@ -213,8 +235,8 @@ export default function PipelinePage() {
 
         <div
           ref={worldRef}
-          className="absolute inset-0"
-          style={{ transform: `translate(${pan.x}px, ${pan.y}px)` }}
+          className="absolute inset-0 origin-top-left"
+          style={{ transform: `translate(${pan.x}px, ${pan.y}px) scale(${zoom})` }}
         >
           <ConnectionLines
             nodes={nodes}
@@ -238,14 +260,42 @@ export default function PipelinePage() {
           ))}
         </div>
 
-        {(pan.x !== 0 || pan.y !== 0) && (
+        {nodes.length > 0 && (
           <button
-            onClick={showAllNodes}
-            className="absolute bottom-3 right-3 z-20 text-xs bg-white border border-slate-300 rounded-lg px-3 py-1.5 shadow hover:bg-slate-100 cursor-pointer"
+            onClick={handleClear}
+            className="absolute top-3 right-3 z-20 text-xs text-rose-600 bg-white border border-slate-300 rounded-lg px-3 py-1.5 shadow hover:bg-slate-100 cursor-pointer"
           >
-            Pokaż węzły
+            Wyczyść potok
           </button>
         )}
+
+        <div className="absolute bottom-3 right-3 z-20 flex items-end gap-2">
+          {(pan.x !== 0 || pan.y !== 0) && (
+            <button
+              onClick={showAllNodes}
+              className="text-xs bg-white border border-slate-300 rounded-lg px-3 py-1.5 shadow hover:bg-slate-100 cursor-pointer"
+            >
+              Pokaż węzły
+            </button>
+          )}
+          <div className="flex flex-col bg-white border border-slate-300 rounded-lg shadow overflow-hidden divide-y divide-slate-300">
+            {[
+              { label: "Powiększ", Icon: Icons.Plus, step: ZOOM_STEP, disabled: zoom >= MAX_ZOOM },
+              { label: "Pomniejsz", Icon: Icons.Minus, step: -ZOOM_STEP, disabled: zoom <= MIN_ZOOM },
+            ].map(({ label, Icon, step, disabled }) => (
+              <button
+                key={label}
+                onClick={() => zoomFromCenter(step)}
+                disabled={disabled}
+                title={label}
+                aria-label={label}
+                className="p-2 hover:bg-slate-100 cursor-pointer disabled:opacity-40 disabled:cursor-default"
+              >
+                <Icon />
+              </button>
+            ))}
+          </div>
+        </div>
       </div>
 
       {/* MODAL USTAWIEŃ WĘZŁA */}

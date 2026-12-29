@@ -149,11 +149,6 @@ export function Navbar() {
           </div>
         )}
 
-        <div className="flex items-center gap-1.5 text-[11px] text-slate-400 bg-slate-900 px-2.5 py-1 rounded-md border border-slate-800">
-          <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
-          <span>FastAPI :8000</span>
-        </div>
-
         <NavLink
           to="/brand"
           title="Panel marki"
