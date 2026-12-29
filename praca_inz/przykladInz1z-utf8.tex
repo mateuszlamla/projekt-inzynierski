@@ -1,0 +1,175 @@
+\documentclass[twoside]{projektInzynierskiMS1z}
+\usepackage{polski}
+\usepackage[utf8]{inputenc}
+\usepackage{amsmath}
+\usepackage{graphicx}
+\usepackage{listings}
+\usepackage{xcolor}
+\lstset{
+  captionpos=b,                  % podpis pod kodem
+  frame=single,
+  backgroundcolor=\color{black!3},
+  basicstyle=\ttfamily\small,    % czcionka maszynowa
+  columns=fullflexible, keepspaces=true,  % bez rozstrzelonych liter
+  breaklines=true,               % łamanie długich linii
+  showstringspaces=false,
+  keywordstyle=\color{orange!60!brown},% def, if, return
+  stringstyle=\color{green!50!black}, % teksty w cudzysłowie
+  commentstyle=\color{gray},          % komentarze
+}
+\usepackage{float}
+\renewcommand{\lstlistingname}{Listing}
+\renewcommand{\lstlistlistingname}{Spis listingów}
+%\drukJednostronny
+
+%% tytuł promotor iautor (\title to komenda standardowa)
+\title{Interaktywna Platforma do 
+\\Zautomatyzowanej
+Wizualizacji, Analizy i 
+\\Raportowania Danych
+%ewentualnie bardzo długo tytuł
+%ewentualnie bardzo długo tytuł
+%ewentualnie bardzo długo tytuł
+}
+
+\promotor{dr inż. Marcin Lawnik}
+\rodzajProm{PROWADZĄCY PRACĘ}
+
+\specjalnosc{Inżynieria Analizy Danych}
+
+
+%% każdy autor musi mieć 2 argumenty: imię nazwisko, nr albumu
+\autor{Jakub Darul}{310449}{Opis wkładu}
+\autor{Mateusz Lamla}{310853}{Opis wkładu}
+\autor{Michał Kierzkowski}{310772}{Opis wkładu}
+
+%%%%%%%% zestaw komend, które można włączyć, tam gdzie jest
+%\NumeryNaPoczatku
+%%% numeracja wzorów tu włączona typu (1.2.3), ta druga to typu (1.2), domyślnie typu (1)
+%\subsectionWzory
+% \sectionWzory  
+%\rozdzialy
+%\literowaNumeracjaDodatkow %% włączy numerację dodatków literami
+%\rzymskaNumeracjaDodatkow  %%włączy numerację dodatków liczbami rzymskimi
+
+%% standardowe komendy \newtheorem  działają jak woryginale
+\newtheorem{tw}{Twierdzenie}%[subsection]
+\newtheorem{twa}{Twierdzenie}%[section]
+\newtheorem{dd}{Definicja}%[subsection]
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%: uzupełnić
+\drugaStrona
+
+\strDrNap{Streszczenie}
+
+Tu wpisz streszczenie po polsku
+
+
+\strDrNap{Słowa kluczowe}
+
+Słowa kluczowe
+
+\strDrNap{Thesis title}
+Tytuł po angielsku
+
+
+\strDrNap{Abstract}
+
+Tu wpisz streszczenie po angielsku
+
+
+\strDrNap{Keywords}
+
+
+Słowa kluczowe po angielsku
+
+\koniecDrugaStrona
+
+\begin{document}
+
+% Tu treść wstępu
+
+\section{Wprowadzenie}
+\subsection{Istniejące podobne rozwiązania}
+\subsubsection{Orange Data Mining}
+\subsubsection{Tableau}
+\subsubsection{Esquisse}
+\subsection{Proponowane usprawnienia}
+
+\section{Stos technologiczny}
+\subsection{Założenia projektowe}
+\subsection{Technologie ogólne}
+\subsection{Frontend}
+\subsection{Backend}
+
+\section{Architektura aplikacji}
+\subsection{Architektura}
+\subsection{Konteneryzacja}
+\subsection{Dodatkowe wymagania}
+\subsection{Instalacja aplikacji}
+
+\section{Obsługa aplikacji}
+\subsection{Panel nawigacyjny}
+\subsection{Potok danych}
+\subsection{Kreator wykresów}
+\subsection{Dashboard analityczny}
+\subsection{Sandbox}
+\subsection{Personalizacja}
+\subsection{Kreator raportów}
+
+\section{Metody analizy danych}
+\subsection{Statystyka opisowa}
+\subsection{Korelacje}
+\subsection{Testy statystyczne}
+\subsection{Wartości odstające}
+\subsection{Regresja liniowa}
+
+\section{Testy}
+\subsection{Frontend}
+\subsubsection{Testy jednostkowe}
+\subsubsection{Testy jednostkowe}
+\subsubsection{Testy jednostkowe}
+\subsubsection{Testy jednostkowe}
+\subsection{Backend}
+\subsubsection{Testy jednostkowe}
+
+\subsubsection{Testy jednostkowe}
+\subsubsection{Testy jednostkowe}
+\subsubsection{Testy jednostkowe}
+
+
+\section{Podsumowanie}
+\subsection{Rozwój aplikacji}
+
+\dodatkowo{Spis rysunków}
+\makeatletter\@starttoc{lof}\makeatother
+
+\dodatkowo{Programy}
+\makeatletter\@starttoc{lol}\makeatother
+
+\begin{thebibliography}{12}
+
+\bibitem{PozNazwa1} Jakaś pozycja literatury
+\bibitem{InnPoz} Jakaś pozycja literatury
+
+\end{thebibliography}
+\end{document}
+
+% szablony
+% Kod
+\begin{lstlisting}[language=Python, caption={Obliczanie średniej z listy.}, label={lst:test}]
+def average(numbers):
+    if not numbers:
+        return "hihi"
+    return sum(numbers) / len(numbers)
+
+print(average([2, 4, 6, 8]))
+\end{lstlisting}
+
+% Obrazki
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.2\textwidth]{PolSl.png}
+\caption{Przykładowy wykres z testów jednostkowych}
+\label{rys:testy}
+\end{figure}
