@@ -27,7 +27,7 @@ ALPHA = 0.05
 def load_library(module: str) -> ModuleType:
     """
     Import przy pierwszym użyciu: na części maszyn z Windowsem AppLocker/WDAC blokuje SciPy
-    i statsmodels, a reszta API powinna tam działać także poza Dockerem.
+    i scikit-learn, a reszta API powinna tam działać także poza Dockerem.
     """
     try:
         return importlib.import_module(module)

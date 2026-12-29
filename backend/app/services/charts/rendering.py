@@ -159,11 +159,13 @@ def render_line_png(cats: list, vals: list[float], x_col: str, y_col: str) -> st
         plt.close(fig)
 
 
-def render_regression_png(x, y, y_pred, x_col: str, y_col: str, r2: float) -> str:
+def render_regression_png(
+    x, y, line_x, line_y, x_col: str, y_col: str, r2: float, points_label: str = "Dane"
+) -> str:
     fig = plt.figure(figsize=(6, 4))
     try:
-        plt.scatter(x, y, color="#64748b", alpha=0.6, label="Dane")
-        plt.plot(x, y_pred, color="#eab308", linewidth=2.5, label="Linia trendu")
+        plt.scatter(x, y, color="#64748b", alpha=0.6, label=points_label)
+        plt.plot(line_x, line_y, color="#eab308", linewidth=2.5, label="Linia trendu")
         plt.xlabel(x_col)
         plt.ylabel(y_col)
         plt.title(f"Regresja liniowa: {y_col} vs {x_col} (R^2 = {r2:.2f})")
