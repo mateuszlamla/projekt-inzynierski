@@ -22,6 +22,8 @@ export const reportsApi = {
   getPreview: async (report) => {
     const res = await apiClient.post("/api/reports/preview", report, {
       responseType: "text",
+      // Raport przelicza wszystkie analizy od nowa, więc na dużych zbiorach trwa to długo
+      timeout: 0,
     });
     return res.data;
   },
@@ -29,6 +31,7 @@ export const reportsApi = {
   getPdf: async (report) => {
     const res = await apiClient.post("/api/reports/pdf", report, {
       responseType: "blob",
+      timeout: 0,
     });
     return {
       blob: res.data,

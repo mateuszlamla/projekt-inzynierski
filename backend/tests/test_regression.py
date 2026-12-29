@@ -6,7 +6,8 @@ import pytest
 from scipy import stats
 
 from app.exceptions import InvalidRequestError
-from app.services.analysis.regression import linear_regression
+from app.services.analysis import regression
+from app.services.analysis.regression import MAX_PLOT_POINTS, linear_regression
 
 
 def _frame(x, y) -> pl.LazyFrame:
@@ -86,3 +87,40 @@ def test_small_slope_is_not_rounded_to_zero():
 
     assert "0,00041" in result["formula"]
     assert result["tables"][0]["rows"][0][1] == "0,00041"
+
+
+def test_almost_perfect_fit_keeps_precise_errors():
+    rng = np.random.default_rng(1)
+    x = rng.uniform(0, 1000, 500)
+    y = 2 * x + rng.normal(0, 1e-5, 500)
+
+    result = linear_regression(_frame(x, y), "x", "y")
+
+    # SciPy liczy tu błąd ze wzoru 1 - r², niedokładnego dla r bliskiego 1, więc wzorcem są reszty
+    residuals = y - np.polyval(np.polyfit(x, y, 1), x)
+    expected = np.sqrt(np.sum(residuals**2) / 498 / np.sum((x - x.mean()) ** 2))
+    assert result["slope_std_error"] == pytest.approx(expected, rel=1e-3)
+
+
+@pytest.mark.parametrize("rows", [MAX_PLOT_POINTS, 11_000, 200_000])
+def test_large_dataset_is_fully_computed_but_plotted_from_sample(monkeypatch, rows):
+    plots = []
+
+    def fake_plot(x, y, line_x, line_y, *args, points_label):
+        plots.append((len(x), points_label, line_x.tolist()))
+        return "obraz"
+
+    monkeypatch.setattr(regression, "render_regression_png", fake_plot)
+    x = np.arange(rows, dtype=float)
+    y = 3 * x + np.random.default_rng(0).normal(0, 50, rows)
+
+    result = linear_regression(_frame(x, y), "x", "y")
+    linear_regression(_frame(x, y), "x", "y")
+
+    assert result["samples_count"] == rows
+    assert result["slope"] == pytest.approx(stats.linregress(x, y).slope)
+    points, label, line_x = plots[0]
+    assert points == pytest.approx(MAX_PLOT_POINTS, rel=0.05)
+    assert label == ("Dane" if rows == MAX_PLOT_POINTS else "Dane (losowa próba)")
+    assert line_x == [0, rows - 1]
+    assert plots[1] == plots[0]
