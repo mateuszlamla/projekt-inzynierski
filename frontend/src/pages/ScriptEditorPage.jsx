@@ -1,6 +1,7 @@
 import { useState, useRef, useEffect } from "react";
 import Editor from "@monaco-editor/react";
 import { useDatasetStore } from "../store/useDatasetStore";
+import { useThemeStore } from "../store/useThemeStore";
 import { sandboxApi } from "../api/sandbox";
 import { SandboxTerminal } from "../components/sandbox/SandboxTerminal";
 import { useLocation } from "react-router-dom";
@@ -89,6 +90,7 @@ export default function ScriptEditorPage() {
   const editorRef = useRef(null);
   const autoRanRef = useRef(false);
   const isMountedRef = useRef(true);
+  const highContrast = useThemeStore((s) => s.highContrast);
   const [monacoInstance, setMonacoInstance] = useState(null);
   const [isRunning, setIsRunning] = useState(false);
   const [uploadLoading, setUploadLoading] = useState(false);
@@ -388,7 +390,7 @@ export default function ScriptEditorPage() {
             <Editor
               height="100%"
               language="python"
-              theme="vs-dark"
+              theme={highContrast ? "hc-black" : "vs-dark"}
               value={code}
               onChange={(val) => setCode(val ?? "")}
               onMount={handleEditorDidMount}

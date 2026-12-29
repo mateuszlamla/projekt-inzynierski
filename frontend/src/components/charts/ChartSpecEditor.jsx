@@ -3,6 +3,7 @@ import { useNavigate } from "react-router-dom";
 import Editor from "@monaco-editor/react";
 import { useChartStore } from "../../store/useChartStore";
 import { useDatasetStore } from "../../store/useDatasetStore";
+import { useThemeStore } from "../../store/useThemeStore";
 import {
     buildChartSpecObject,
     serializeChartSpec,
@@ -42,6 +43,7 @@ export function ChartSpecEditor({
     const layoutOverrides = useChartStore((s) => s.layoutOverrides);
     const updateConfig = useChartStore((s) => s.updateConfig);
 
+    const highContrast = useThemeStore((s) => s.highContrast);
     const [codeMode, setCodeMode] = useState("json"); // "json" | "python"
 
     const specObject = useMemo(
@@ -280,7 +282,7 @@ export function ChartSpecEditor({
                 <Editor
                     height="100%"
                     language={isJsonMode ? "json" : "python"}
-                    theme="vs-dark"
+                    theme={highContrast ? "hc-black" : "vs-dark"}
                     value={isJsonMode ? editorText : pythonScript}
                     onChange={handleEditorChange}
                     onMount={handleEditorMount}

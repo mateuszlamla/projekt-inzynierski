@@ -9,6 +9,7 @@
   /* Zawsze białe tło obrazów i dokumentów, które same nie znają motywu */
   --color-paper: #ffffff;
   --color-canvas-dot: light-dark(var(--color-slate-300), var(--color-slate-800));
+  --color-edge: var(--color-slate-400);
 
   /* Kolor marki. Bez ustawionej marki to dotychczasowy fiolet z niebieskim akcentem.
      bg-brand + text-on-brand: przyciski i zaznaczenia, dokładny kolor klienta
@@ -65,4 +66,29 @@
   --color-brand-800: oklch(from var(--brand-color) 0.43 calc(c * 0.8) h);
   --color-brand-900: oklch(from var(--brand-color) 0.38 calc(c * 0.7) h);
   --color-brand-950: oklch(from var(--brand-color) 0.29 calc(c * 0.55) h);
+}
+
+/* Wysoki kontrast: kolory według ról są w themeColors.js, tu reszta. Przyciski marki biorą z niej
+   barwę, ale jasność stałą, bo dokładny kolor klienta nie zawsze daje czytelny napis. */
+:root[data-contrast="high"] {
+  --color-page: light-dark(#fff, #000);
+  --color-canvas-dot: var(--color-slate-500);
+  --color-edge: light-dark(#000, #fff);
+  --color-brand: var(--color-brand-800);
+  --color-brand-hover: var(--color-brand-900);
+  --color-brand-accent: var(--color-brand-800);
+  --color-brand-accent-hover: var(--color-brand-900);
+  /* !important, bo useBrandStore ustawia tę zmienną w atrybucie style */
+  --color-on-brand: #fff !important;
+}
+
+:root[data-contrast="high"] ::placeholder {
+  color: light-dark(var(--color-slate-600), var(--color-slate-300));
+  opacity: 1;
+}
+
+/* Widoczny fokus klawiatury także tam, gdzie komponent wyłącza obrys */
+:root[data-contrast="high"] :focus-visible {
+  outline: 3px solid light-dark(#000, #fff) !important;
+  outline-offset: 2px;
 }

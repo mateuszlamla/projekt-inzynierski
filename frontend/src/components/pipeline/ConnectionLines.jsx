@@ -26,7 +26,7 @@ export function ConnectionLines({ nodes, edges, connecting, mousePos, onEdgeClic
             key={edge.id}
             d={d}
             fill="none"
-            stroke="#94a3b8"
+            stroke="var(--color-edge)"
             strokeWidth="3"
             className="hover:stroke-slate-400 transition-colors cursor-pointer pointer-events-auto"
             onClick={() => onEdgeClick(edge.id)}

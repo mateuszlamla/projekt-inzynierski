@@ -1,19 +1,32 @@
 import { create } from "zustand";
 
-const STORAGE_KEY = "theme";
+const root = document.documentElement;
 
-// Motyw początkowy ustawia skrypt w index.html, zanim strona się narysuje
+function remember(key, value) {
+  try {
+    localStorage.setItem(key, value);
+  } catch {
+    // Zablokowane localStorage: wybór działa do odświeżenia strony
+  }
+}
+
+// Motyw i kontrast początkowy ustawia skrypt w index.html, zanim strona się narysuje
 export const useThemeStore = create((set, get) => ({
-  theme: document.documentElement.dataset.theme === "dark" ? "dark" : "light",
+  theme: root.dataset.theme === "dark" ? "dark" : "light",
+  highContrast: root.dataset.contrast === "high",
 
   toggleTheme: () => {
     const theme = get().theme === "dark" ? "light" : "dark";
-    document.documentElement.dataset.theme = theme;
-    try {
-      localStorage.setItem(STORAGE_KEY, theme);
-    } catch {
-      // Zablokowane localStorage: motyw działa do odświeżenia strony
-    }
+    root.dataset.theme = theme;
+    remember("theme", theme);
     set({ theme });
+  },
+
+  toggleContrast: () => {
+    const highContrast = !get().highContrast;
+    const contrast = highContrast ? "high" : "normal";
+    root.dataset.contrast = contrast;
+    remember("contrast", contrast);
+    set({ highContrast });
   },
 }));
