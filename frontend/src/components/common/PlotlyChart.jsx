@@ -29,6 +29,11 @@ const BASE_COLORS = {
   dark: { text: "#cbd5e1", grid: "#334155", line: "#475569", tick: "#94a3b8" },
 };
 
+const HIGH_CONTRAST_COLORS = {
+  light: { text: "#000000", grid: "#94a3b8", line: "#000000", tick: "#000000" },
+  dark: { text: "#ffffff", grid: "#64748b", line: "#ffffff", tick: "#ffffff" },
+};
+
 export function PlotlyChart({
   data = [],
   layout = {},
@@ -42,6 +47,7 @@ export function PlotlyChart({
 }) {
   const containerRef = useRef(null);
   const appTheme = useThemeStore((s) => s.theme);
+  const highContrast = useThemeStore((s) => s.highContrast);
   const handlersRef = useRef({ onClick, onSelected, onHover });
 
   useEffect(() => {
@@ -55,7 +61,8 @@ export function PlotlyChart({
 
     const clonedData = data ? JSON.parse(JSON.stringify(data)) : [];
     // Wykres z własnym tłem nie zależy od motywu aplikacji, przezroczysty musi być na nim czytelny
-    const colors = BASE_COLORS[layout?.paper_bgcolor ? "light" : appTheme];
+    const palette = highContrast ? HIGH_CONTRAST_COLORS : BASE_COLORS;
+    const colors = palette[layout?.paper_bgcolor ? "light" : appTheme];
     const baseAxis = {
       gridcolor: colors.grid,
       linecolor: colors.line,
@@ -83,7 +90,7 @@ export function PlotlyChart({
       elem.on?.("plotly_selected", (e) => handlersRef.current.onSelected?.(e));
       elem.on?.("plotly_hover", (e) => handlersRef.current.onHover?.(e));
     });
-  }, [data, layout, config, appTheme]);
+  }, [data, layout, config, appTheme, highContrast]);
 
   // Safe ResizeObserver + cleanup only on unmount
   useEffect(() => {

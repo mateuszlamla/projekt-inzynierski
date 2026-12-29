@@ -30,6 +30,30 @@ function ThemeToggle() {
   );
 }
 
+function ContrastToggle() {
+  const { highContrast, toggleContrast } = useThemeStore();
+
+  return (
+    <button
+      type="button"
+      onClick={toggleContrast}
+      title={highContrast ? "Wyłącz wysoki kontrast" : "Włącz wysoki kontrast"}
+      aria-label="Wysoki kontrast"
+      aria-pressed={highContrast}
+      className={`p-1.5 rounded-lg border transition-colors cursor-pointer ${
+        highContrast
+          ? "bg-paper text-slate-950 border-paper"
+          : "text-slate-400 hover:text-slate-200 bg-slate-900 hover:bg-slate-800 border-slate-800"
+      }`}
+    >
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+        <circle cx="12" cy="12" r="9"></circle>
+        <path d="M12 3a9 9 0 0 1 0 18z" fill="currentColor"></path>
+      </svg>
+    </button>
+  );
+}
+
 export function Navbar() {
   const { fileName, rowsCount } = useDatasetStore();
   const navItems = [
@@ -147,6 +171,7 @@ export function Navbar() {
             <path d="M7.5 12h.01M9.5 7.5h.01M14.5 7.5h.01M17 11h.01"></path>
           </svg>
         </NavLink>
+        <ContrastToggle />
         <ThemeToggle />
       </div>
     </header>

@@ -16,6 +16,15 @@
           theme = matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
         }
         document.documentElement.dataset.theme = theme;
+
+        var contrast = null;
+        try {
+          contrast = localStorage.getItem("contrast");
+        } catch (e) {}
+        if (contrast !== "high" && contrast !== "normal") {
+          contrast = matchMedia("(prefers-contrast: more)").matches ? "high" : "normal";
+        }
+        document.documentElement.dataset.contrast = contrast;
       })();
     </script>
   </head>
