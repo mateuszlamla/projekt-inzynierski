@@ -1,5 +1,8 @@
 import { create } from "zustand";
 
+export const MIN_ZOOM = 0.25;
+export const MAX_ZOOM = 2;
+
 export const usePipelineStore = create((set) => ({
   nodes: [],
   edges: [],
@@ -29,6 +32,21 @@ export const usePipelineStore = create((set) => ({
   panBy: (dx, dy) =>
     set((state) => ({ pan: { x: state.pan.x + dx, y: state.pan.y + dy } })),
   setPan: (pan) => set({ pan }),
+
+  zoom: 1,
+  // Skaluje planszę tak, by punkt center (piksele od rogu widoku) został w miejscu
+  zoomBy: (step, center) =>
+    set(({ zoom, pan }) => {
+      const next = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, zoom + step));
+      const ratio = next / zoom;
+      return {
+        zoom: next,
+        pan: {
+          x: center.x - (center.x - pan.x) * ratio,
+          y: center.y - (center.y - pan.y) * ratio,
+        },
+      };
+    }),
 
   renameNode: (nodeId, label) =>
     set((state) => ({
@@ -88,5 +106,5 @@ export const usePipelineStore = create((set) => ({
       edges: state.edges.filter((e) => e.id !== edgeId),
     })),
 
-  clearPipeline: () => set({ nodes: [], edges: [] }),
+  clearPipeline: () => set({ nodes: [], edges: [], pan: { x: 0, y: 0 }, zoom: 1 }),
 }));
