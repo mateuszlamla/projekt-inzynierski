@@ -16,13 +16,17 @@ class BrandUpdateRequest(BaseModel):
     name: Annotated[str, StringConstraints(strip_whitespace=True, max_length=80)] = ""
     primary_color: HexColor | None = None
     font: BrandFont | None = None
+    report_primary_color: HexColor | None = None
+    report_font: BrandFont | None = None
 
 
 class BrandResponse(BaseModel):
     name: str
-    # None: domyślny kolor i czcionka, osobne dla aplikacji i dla raportu
+    # Kolor i czcionka aplikacji oraz raportu są niezależne. None: wartość domyślna
     primary_color: str | None
     font: BrandFont | None
+    report_primary_color: str | None
+    report_font: BrandFont | None
     # Adres logo zmienia się po każdej podmianie, żeby przeglądarka nie pokazała starego; None: brak
     logo_url: str | None
 

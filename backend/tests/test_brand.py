@@ -1,5 +1,7 @@
 import io
 import re
+import sqlite3
+from contextlib import closing
 
 import pytest
 from PIL import Image
@@ -31,6 +33,8 @@ def test_default_profile_and_fonts(client):
         "name": "",
         "primary_color": None,
         "font": None,
+        "report_primary_color": None,
+        "report_font": None,
         "logo_url": None,
     }
     assert [f["value"] for f in body["fonts"]] == list(BRAND_FONTS)
@@ -53,6 +57,8 @@ def test_update_changes_only_given_fields(client):
         {"primary_color": "#ff0000\n"},
         {"primary_color": "#ff0000;} body{display:none"},
         {"font": "comic-sans"},
+        {"report_primary_color": "#ff0000;} body{display:none"},
+        {"report_font": "comic-sans"},
         {"name": "x" * 81},
         {"name": None},
     ],
@@ -67,6 +73,41 @@ def test_null_restores_default_color_and_font(client):
     brand = client.put(URL, json={"primary_color": None, "font": None}).json()["brand"]
 
     assert (brand["name"], brand["primary_color"], brand["font"]) == ("Firma", None, None)
+
+
+def test_app_and_report_appearance_are_independent(client):
+    client.put(URL, json={"primary_color": "#ff0000", "font": "lato"})
+    client.put(URL, json={"report_primary_color": "#0000ff", "report_font": "roboto"})
+    brand = client.put(URL, json={"primary_color": None}).json()["brand"]
+
+    assert (brand["primary_color"], brand["font"]) == (None, "lato")
+    assert (brand["report_primary_color"], brand["report_font"]) == ("#0000ff", "roboto")
+
+
+def test_old_shared_appearance_is_copied_to_report(tmp_path):
+    path = str(tmp_path / "app.db")
+    with closing(sqlite3.connect(path)) as conn, conn:
+        conn.execute(
+            "CREATE TABLE brand (id INTEGER PRIMARY KEY CHECK (id = 1), name TEXT NOT NULL, "
+            "primary_color TEXT NOT NULL, font TEXT NOT NULL, logo BLOB, logo_type TEXT, "
+            "updated_at TEXT NOT NULL)"
+        )
+        conn.execute("INSERT INTO brand VALUES (1, 'Firma', '#ff0000', 'lato', NULL, NULL, '')")
+
+    brand = BrandStore(path).get()
+
+    assert (brand.name, brand.primary_color, brand.font) == ("Firma", "#ff0000", "lato")
+    assert (brand.report_primary_color, brand.report_font) == ("#ff0000", "lato")
+
+    # Kolejny start nie przepisuje wartości drugi raz
+    BrandStore(path).update(report_primary_color="", report_font="")
+    brand = BrandStore(path).get()
+
+    assert (brand.primary_color, brand.report_primary_color, brand.report_font) == (
+        "#ff0000",
+        "",
+        "",
+    )
 
 
 def test_profile_survives_restart(tmp_path):
@@ -127,7 +168,14 @@ def test_delete_logo_and_reset(client):
 
 
 def test_report_uses_brand(client):
-    client.put(URL, json={"name": "A <b> & C", "primary_color": "#7c3aed", "font": "dejavu-serif"})
+    client.put(
+        URL,
+        json={
+            "name": "A <b> & C",
+            "report_primary_color": "#7c3aed",
+            "report_font": "dejavu-serif",
+        },
+    )
     upload_logo(client, image())
 
     html = client.post("/api/reports/preview", json=REPORT).text
@@ -136,6 +184,15 @@ def test_report_uses_brand(client):
     assert '--font-body: "DejaVu Serif", serif;' in html
     assert "<span>A &lt;b&gt; &amp; C</span>" in html
     assert 'src="data:image/png;base64,' in html
+
+
+def test_report_ignores_app_appearance(client):
+    client.put(URL, json={"primary_color": "#7c3aed", "font": "dejavu-serif"})
+
+    html = client.post("/api/reports/preview", json=REPORT).text
+
+    assert "--color-primary: #0f766e;" in html
+    assert '--font-body: "DejaVu Sans", sans-serif;' in html
 
 
 def test_report_without_brand_keeps_default_look(client):
@@ -148,7 +205,7 @@ def test_report_without_brand_keeps_default_look(client):
 def test_pdf_with_logo_and_every_font():
     report = {"title": "Zażółć", "datasets": [], "sections": []}
     for font in BRAND_FONTS:
-        brand = Brand(name="Firma", font=font, logo=image(), logo_type="image/png")
+        brand = Brand(name="Firma", report_font=font, logo=image(), logo_type="image/png")
         assert html_to_pdf(render_report_html(report, brand=brand)).startswith(b"%PDF")
 
 

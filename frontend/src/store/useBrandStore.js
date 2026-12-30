@@ -5,9 +5,16 @@ import { isHexColor, textOnBrand } from "../utils/brandColors";
 const STORAGE_KEY = "brand";
 const DEFAULT_TITLE = "DataFlow Builder";
 const DEFAULT_ICON = "/favicon.svg";
-const EMPTY_BRAND = { name: "", primary_color: null, font: null, logo_url: null };
+const EMPTY_BRAND = {
+  name: "",
+  primary_color: null,
+  font: null,
+  report_primary_color: null,
+  report_font: null,
+  logo_url: null,
+};
 
-const FONT_FAMILIES = {
+export const FONT_FAMILIES = {
   "dejavu-sans": "'DejaVu Sans', sans-serif",
   "dejavu-serif": "'DejaVu Serif', serif",
   lato: "Lato, sans-serif",
@@ -15,7 +22,10 @@ const FONT_FAMILIES = {
   roboto: "'Roboto Variable', sans-serif",
 };
 
-/** Kolor, czcionka, tytuł karty i ikona całej aplikacji. Nazwę i logo pokazuje BrandMark. */
+/**
+ * Kolor, czcionka, tytuł karty i ikona całej aplikacji. Nazwę i logo pokazuje BrandMark.
+ * Ustawienia raportu (report_*) nie wpływają na wygląd aplikacji.
+ */
 function applyBrand({ name, primary_color: color, font, logo_url: logoUrl }) {
   const root = document.documentElement;
   const setOrRemove = (property, value) =>
@@ -58,7 +68,7 @@ const releaseLogoPreview = (draft) => {
 
 /**
  * brand: marka zapisana na serwerze
- * draft: niezapisane zmiany z panelu marki, widoczne od razu w całej aplikacji; null: brak zmian
+ * draft: niezapisane zmiany z panelu marki, widoczne od razu w aplikacji i podglądzie; null: brak zmian
  */
 export const useBrandStore = create((set, get) => {
   const accept = ({ brand, fonts }) => {
@@ -100,8 +110,10 @@ export const useBrandStore = create((set, get) => {
       // Najpierw logo: jeśli serwer je odrzuci, pozostałe zmiany też się nie zapiszą
       if (draft.logoFile) await brandApi.uploadLogo(draft.logoFile);
       else if (!draft.logo_url && brand.logo_url) await brandApi.deleteLogo();
-      const { name, primary_color, font } = draft;
-      accept(await brandApi.update({ name, primary_color, font }));
+      const { name, primary_color, font, report_primary_color, report_font } = draft;
+      accept(
+        await brandApi.update({ name, primary_color, font, report_primary_color, report_font }),
+      );
     },
 
     reset: async () => accept(await brandApi.reset()),

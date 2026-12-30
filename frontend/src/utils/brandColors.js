@@ -24,6 +24,17 @@ export function textOnBrand(color) {
   return white >= MIN_CONTRAST || white >= contrast(color, DARK_TEXT) ? WHITE : DARK_TEXT;
 }
 
+/** Kolor tekstu na białej stronie raportu, przyciemniany tak samo jak w backendzie (colors.py). */
+export function readableOnWhite(color) {
+  for (let percent = 100; ; percent -= 5) {
+    const scaled = `#${[1, 3, 5]
+      .map((i) => Math.round((parseInt(color.slice(i, i + 2), 16) * percent) / 100))
+      .map((c) => c.toString(16).padStart(2, "0"))
+      .join("")}`;
+    if (percent <= 0 || contrast(scaled, WHITE) >= MIN_CONTRAST) return scaled;
+  }
+}
+
 /** Inicjały do kafelka zastępującego logo, np. "Nord Auto" -> "NA". */
 export function brandInitials(name) {
   const words = name.match(/[\p{L}\p{N}]+/gu) ?? [];

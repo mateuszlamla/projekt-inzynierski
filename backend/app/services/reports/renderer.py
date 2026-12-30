@@ -25,7 +25,7 @@ _env.filters["number"] = format_number
 
 
 def _brand_context(brand: Brand) -> dict:
-    color = brand.primary_color or DEFAULT_COLOR
+    color = brand.report_primary_color or DEFAULT_COLOR
     logo = None
     if brand.logo:
         # Logo w treści dokumentu: raport nie zależy od adresu serwera ani od późniejszych zmian
@@ -36,7 +36,7 @@ def _brand_context(brand: Brand) -> dict:
         "color": color,
         "text_color": readable_on_white(color),
         # Stała z kodu, bez danych użytkownika; bez Markup cudzysłowy zmieniłyby się w encje HTML
-        "font": Markup(BRAND_FONTS[brand.font or DEFAULT_FONT]["css"]),
+        "font": Markup(BRAND_FONTS[brand.report_font or DEFAULT_FONT]["css"]),
     }
 
 
