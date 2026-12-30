@@ -3,7 +3,17 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from app.config import get_settings
 from app.exceptions import register_exception_handlers
-from app.routers import analysis, brand, charts, dashboards, datasets, pipeline, reports, sandbox
+from app.routers import (
+    analysis,
+    brand,
+    charts,
+    dashboards,
+    datasets,
+    pipeline,
+    pipelines,
+    reports,
+    sandbox,
+)
 
 app = FastAPI(title="DataFlow Builder", version="0.1.0")
 
@@ -19,6 +29,7 @@ register_exception_handlers(app)
 
 app.include_router(datasets.router)
 app.include_router(pipeline.router)
+app.include_router(pipelines.router)
 app.include_router(charts.router)
 app.include_router(analysis.router)
 app.include_router(reports.router)

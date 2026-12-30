@@ -21,3 +21,5 @@ class TransformRequest(BaseModel):
     operation: Operation
     source_ids: list[str]
     target_id: str | None = None  # przelicz istniejący zbiór zamiast tworzyć nowy
+    # Zbiory pozostałych węzłów planszy; potrzebne, gdy target_id trzeba skopiować
+    canvas_ids: list[str] = []
