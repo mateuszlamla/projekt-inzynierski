@@ -21,6 +21,8 @@ from app.services.formatting import format_number
 MIN_PAIRS = 3
 MAX_COLUMNS = 20
 TOP_PAIRS = 10
+# Tyle rang naraz wchodzi do sum w korelacji Spearmana, żeby nie tworzyć kopii całych kolumn
+RANK_CHUNK = 1_000_000
 METHODS = {"pearson": "Pearsona", "spearman": "Spearmana"}
 
 
@@ -50,6 +52,46 @@ def _interpret(pairs: list[dict], method: str) -> str:
     )
 
 
+def _pearson(data: np.ndarray, i: int, j: int, stats) -> tuple[float, float, int] | None:
+    xy = data[~np.isnan(data[:, [i, j]]).any(axis=1)][:, [i, j]]
+    # Dla stałej kolumny współczynnik korelacji nie istnieje (dzielenie przez zero)
+    if len(xy) < MIN_PAIRS or np.ptp(xy[:, 0]) == 0 or np.ptp(xy[:, 1]) == 0:
+        return None
+    result = stats.pearsonr(xy[:, 0], xy[:, 1])
+    return result.statistic, result.pvalue, len(xy)
+
+
+def _spearman(lf: pl.LazyFrame, x: str, y: str, stats) -> tuple[float, float, int] | None:
+    """
+    To samo co scipy.stats.spearmanr, ale przy dużo mniejszym zużyciu pamięci: wczytywane
+    są tylko dwie kolumny, a korelacja Pearsona rang powstaje z sum liczonych po kawałku.
+    """
+    data = lf.select(finite(x), finite(y)).drop_nulls().collect(engine="streaming")
+    n = data.height
+    if n < MIN_PAIRS:
+        return None
+    # drop_in_place zwalnia wartości kolumny od razu po nadaniu im rang
+    rank_x = data.drop_in_place(x).rank().to_numpy()
+    rank_y = data.drop_in_place(y).rank().to_numpy()
+
+    mean = (n + 1) / 2  # remisy dostają średnią rangę, więc średnia rang się nie zmienia
+    s_xx = s_yy = s_xy = np.float64(0)
+    for start in range(0, n, RANK_CHUNK):
+        dx = rank_x[start : start + RANK_CHUNK] - mean
+        dy = rank_y[start : start + RANK_CHUNK] - mean
+        s_xx += dx @ dx
+        s_yy += dy @ dy
+        s_xy += dx @ dy
+    if s_xx == 0 or s_yy == 0:  # stała kolumna: wszystkie rangi są równe
+        return None
+
+    r = np.clip(s_xy / np.sqrt(s_xx) / np.sqrt(s_yy), -1, 1)
+    # Przy r = ±1 statystyka t jest nieskończona, a p równe 0
+    with np.errstate(divide="ignore"):
+        t = r * np.sqrt((n - 2) / ((1 - r) * (1 + r)))
+    return r, 2 * stats.t.sf(abs(t), n - 2), n
+
+
 def correlations(
     lf: pl.LazyFrame, columns: list[str] | None = None, method: str = "pearson"
 ) -> dict[str, Any]:
@@ -64,8 +106,8 @@ def correlations(
         raise InvalidRequestError(f"Wybierz najwyżej {MAX_COLUMNS} kolumn (jest {len(columns)}).")
 
     stats = load_library("scipy.stats")
-    compute = stats.pearsonr if method == "pearson" else stats.spearmanr
-    data = lf.select([finite(c) for c in columns]).collect().to_numpy()
+    if method == "pearson":
+        data = lf.select([finite(c) for c in columns]).collect().to_numpy()
 
     size = len(columns)
     matrix: list[list[float | None]] = [
@@ -74,18 +116,19 @@ def correlations(
     pairs, skipped = [], []
     for i in range(size):
         for j in range(i + 1, size):
-            xy = data[~np.isnan(data[:, [i, j]]).any(axis=1)][:, [i, j]]
-            # Dla stałej kolumny współczynnik korelacji nie istnieje (dzielenie przez zero)
-            if len(xy) < MIN_PAIRS or np.ptp(xy[:, 0]) == 0 or np.ptp(xy[:, 1]) == 0:
+            if method == "pearson":
+                result = _pearson(data, i, j, stats)
+            else:
+                result = _spearman(lf, columns[i], columns[j], stats)
+            if result is None:
                 skipped.append(f"{columns[i]} i {columns[j]}")
                 continue
-            result = compute(xy[:, 0], xy[:, 1])
-            r, p = number_or_none(result.statistic), number_or_none(result.pvalue)
+            r, p, n = number_or_none(result[0]), number_or_none(result[1]), result[2]
             if r is None or p is None:
                 skipped.append(f"{columns[i]} i {columns[j]}")
                 continue
             matrix[i][j] = matrix[j][i] = r
-            pairs.append({"x": columns[i], "y": columns[j], "r": r, "p_value": p, "n": len(xy)})
+            pairs.append({"x": columns[i], "y": columns[j], "r": r, "p_value": p, "n": n})
     if not pairs:
         raise InvalidRequestError(
             "Nie można policzyć korelacji: za mało wspólnych wartości albo kolumny są stałe."

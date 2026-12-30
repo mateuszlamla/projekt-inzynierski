@@ -7,7 +7,7 @@ from scipy import stats
 
 from app.exceptions import InvalidRequestError, ServiceUnavailableError
 from app.schemas.reports import AiDescriptionRequest, ReportRequest
-from app.services.analysis import common
+from app.services.analysis import common, correlation
 from app.services.analysis.correlation import MAX_COLUMNS, correlations, strength
 from app.services.reports.builder import SECTION_BUILDERS, build_report
 from app.services.reports.renderer import render_report_html
@@ -60,6 +60,19 @@ def test_missing_values_are_dropped_per_pair(method, func):
     expected = func(a[5:], b[5:])
     assert pair["n"] == 45
     assert _pair(result, "a", "c")["n"] == 35
+    assert pair["r"] == pytest.approx(expected.statistic)
+    assert pair["p_value"] == pytest.approx(expected.pvalue)
+
+
+def test_spearman_with_ties_matches_scipy_across_chunks(monkeypatch):
+    monkeypatch.setattr(correlation, "RANK_CHUNK", 64)
+    rng = np.random.default_rng(2)
+    a = rng.integers(0, 10, 1000).astype(float)
+    b = a + rng.integers(0, 10, 1000)
+
+    pair = correlations(pl.DataFrame({"a": a, "b": b}).lazy(), None, "spearman")["pairs"][0]
+
+    expected = stats.spearmanr(a, b)
     assert pair["r"] == pytest.approx(expected.statistic)
     assert pair["p_value"] == pytest.approx(expected.pvalue)
 
