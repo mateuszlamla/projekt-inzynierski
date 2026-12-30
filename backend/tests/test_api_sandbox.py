@@ -144,3 +144,11 @@ def test_sandbox_cleans_up_temp_parquet_on_script_error(client, upload):
     after_files = set(os.listdir(staging_dir)) if os.path.exists(staging_dir) else set()
     leaked = [f for f in (after_files - before_files) if f.startswith("cleaned_")]
     assert leaked == []
+
+
+def test_sandbox_rejects_empty_or_oversized_code_payload(client):
+    empty_res = client.post("/api/sandbox/run", json={"code": ""})
+    assert empty_res.status_code == 422
+
+    huge_res = client.post("/api/sandbox/run", json={"code": "x = 1\n" * 20_000})
+    assert huge_res.status_code == 422

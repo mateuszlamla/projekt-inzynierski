@@ -1,7 +1,11 @@
 FROM python:3.11-slim
 
 ENV PYTHONUNBUFFERED=1 \
-    PYTHONDONTWRITTEBYTECODE=1
+    PYTHONDONTWRITEBYTECODE=1 \
+    MPLCONFIGDIR=/tmp/matplotlib \
+    POLARS_MAX_THREADS=4 \
+    OMP_NUM_THREADS=4 \
+    OPENBLAS_NUM_THREADS=4
 
 RUN pip install --no-cache-dir \
     polars \
