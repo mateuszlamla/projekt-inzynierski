@@ -1,11 +1,13 @@
 from typing import Any
 
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
+
+MAX_SANDBOX_CODE_LENGTH = 100_000
 
 
 class SandboxRunRequest(BaseModel):
-    code: str
-    file_id: str | None = None
+    code: str = Field(min_length=1, max_length=MAX_SANDBOX_CODE_LENGTH)
+    file_id: str | None = Field(default=None, max_length=500)
 
 
 class SandboxRunResponse(BaseModel):

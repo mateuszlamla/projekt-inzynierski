@@ -1,7 +1,13 @@
+import os
+
 import polars as pl
 import pytest
 
-from app.services.sandbox.executor import execute_code_in_sandbox
+from app.services.sandbox.executor import (
+    _safe_read_output_text,
+    _truncate_stream,
+    execute_code_in_sandbox,
+)
 
 
 @pytest.mark.anyio
@@ -125,3 +131,89 @@ async def test_sandbox_explains_out_of_memory():
 
     assert result.exit_code == 137
     assert "limit pamięci" in result.stderr
+
+
+def test_safe_read_output_blocks_symlinks_and_oversized_files(tmp_path):
+    secret = tmp_path / "secret.txt"
+    secret.write_text("TOP_SECRET_ENV", encoding="utf-8")
+
+    out_dir = tmp_path / "output"
+    out_dir.mkdir()
+
+    # 1. Zwykły plik wewnątrz /output działa poprawnie
+    valid = out_dir / "chart.json"
+    valid.write_text('{"ok": true}', encoding="utf-8")
+    assert _safe_read_output_text(str(out_dir), "chart.json") == '{"ok": true}'
+
+    # 2. Dowiązanie symboliczne do pliku spoza /output zostaje odrzucone
+    symlink_file = out_dir / "chart.html"
+    os.symlink(secret, symlink_file)
+    assert _safe_read_output_text(str(out_dir), "chart.html") is None
+
+    # 3. Plik przekraczający dozwolony rozmiar zostaje odrzucony przed wczytaniem do RAM
+    oversized = out_dir / "objects.json"
+    oversized.write_bytes(b"x" * 2048)
+    assert _safe_read_output_text(str(out_dir), "objects.json", max_bytes=1024) is None
+
+
+def test_truncate_stream_caps_large_stdout():
+    raw = b"A" * 5000
+    out = _truncate_stream(raw, max_bytes=2048)
+    assert out.startswith("A" * 2048)
+    assert "wyjście przycięte" in out
+
+
+@pytest.mark.anyio
+async def test_sandbox_enforces_readonly_rootfs_and_allows_matplotlib():
+    # Próba zapisu w katalogu domowym poza tmpfs (/workspace, /tmp) musi się nie powieść,
+    # a jednocześnie Matplotlib musi działać bez ostrzeżeń na stderr dzięki MPLCONFIGDIR
+    code = (
+        "import pathlib\n"
+        "try:\n"
+        "    pathlib.Path('/home/sandboxuser/probe.txt').write_text('x')\n"
+        "    print('ROOTFS_WRITABLE')\n"
+        "except OSError:\n"
+        "    print('ROOTFS_READONLY')\n"
+        "pathlib.Path('/workspace/scratch.txt').write_text('ok')\n"
+        "import matplotlib.pyplot as plt\n"
+        "plt.plot([1, 2], [3, 4])\n"
+    )
+    result = await execute_code_in_sandbox(code, timeout=10.0)
+
+    assert result.exit_code == 0, result.stderr
+    assert "ROOTFS_READONLY" in result.stdout
+    assert result.stderr == ""
+    assert any(o.get("kind") == "chart" for o in result.output_objects)
+
+
+@pytest.mark.anyio
+async def test_sandbox_blocks_symlink_escape_from_container():
+    code = "import os\nos.symlink('/etc/passwd', '/output/chart.html')\n"
+    result = await execute_code_in_sandbox(code, timeout=5.0)
+
+    assert result.exit_code == 0
+    assert result.chart_data is None
+    assert result.output_objects == []
+
+
+@pytest.mark.anyio
+async def test_sandbox_enforces_pids_limit():
+    code = (
+        "import threading, time\n"
+        "ev = threading.Event()\n"
+        "started = 0\n"
+        "try:\n"
+        "    for _ in range(100):\n"
+        "        t = threading.Thread(target=ev.wait)\n"
+        "        t.start()\n"
+        "        started += 1\n"
+        "    print('ALL_STARTED')\n"
+        "except RuntimeError:\n"
+        "    print('PIDS_LIMITED', started)\n"
+        "finally:\n"
+        "    ev.set()\n"
+    )
+    result = await execute_code_in_sandbox(code, timeout=5.0, pids_limit=32)
+
+    assert result.exit_code == 0, result.stderr
+    assert "PIDS_LIMITED" in result.stdout

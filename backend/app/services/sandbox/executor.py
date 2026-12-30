@@ -5,6 +5,7 @@ import logging
 import os
 import shutil
 import socket
+import stat
 import subprocess
 import time
 import uuid
@@ -17,6 +18,134 @@ logger = logging.getLogger(__name__)
 
 # 128 + SIGKILL: tak kończy się kontener ubity po przekroczeniu limitu pamięci
 OUT_OF_MEMORY_EXIT_CODE = 137
+# Maksymalny rozmiar pojedynczego pliku wynikowego z /output wczytywanego przez backend (10 MB)
+MAX_OUTPUT_FILE_BYTES = 10 * 1024 * 1024
+# Maksymalny rozmiar strumieni stdout i stderr zwracanych z kontenera (1 MB)
+MAX_STDIO_BYTES = 1 * 1024 * 1024
+
+_semaphore_state: tuple[asyncio.AbstractEventLoop | None, int, asyncio.Semaphore | None] = (
+    None,
+    0,
+    None,
+)
+
+
+def _get_sandbox_semaphore(max_concurrent: int) -> asyncio.Semaphore:
+    """Zwraca semafor powiązany z bieżącą pętlą zdarzeń ograniczający równoległe kontenery."""
+    global _semaphore_state
+    loop = asyncio.get_running_loop()
+    limit = max(1, int(max_concurrent))
+    prev_loop, prev_limit, prev_sem = _semaphore_state
+    if prev_sem is None or prev_loop is not loop or prev_limit != limit:
+        prev_sem = asyncio.Semaphore(limit)
+        _semaphore_state = (loop, limit, prev_sem)
+    return prev_sem
+
+
+def _truncate_stream(raw: bytes, max_bytes: int = MAX_STDIO_BYTES) -> str:
+    if len(raw) <= max_bytes:
+        return raw.decode("utf-8", errors="replace")
+    clipped = raw[:max_bytes].decode("utf-8", errors="replace")
+    return f"{clipped}\n[...wyjście przycięte po przekroczeniu limitu {max_bytes // 1024} KB...]"
+
+
+def _safe_read_output_text(
+    output_dir: str,
+    filename: str,
+    max_bytes: int = MAX_OUTPUT_FILE_BYTES,
+) -> str | None:
+    """
+    Bezpiecznie odczytuje zwykły plik utworzony w /output przez kontener Sandboxa.
+    Blokuje ataki przez dowiązania symboliczne (symlink traversal), potoki nazwane (FIFO),
+    urządzenia specjalne oraz pliki przekraczające `max_bytes`.
+    """
+    candidate = os.path.join(output_dir, filename)
+    try:
+        st = os.lstat(candidate)
+    except FileNotFoundError:
+        return None
+    except OSError as exc:
+        logger.warning("Odrzucono plik wyjściowy %s (błąd lstat: %s)", filename, exc)
+        return None
+
+    if not stat.S_ISREG(st.st_mode):
+        logger.warning(
+            "Zablokowano próbę odczytu pliku niebędącego zwykłym plikiem w /output: %s (mode=%o)",
+            filename,
+            st.st_mode,
+        )
+        return None
+
+    if st.st_size > max_bytes:
+        logger.warning(
+            "Zablokowano odczyt pliku %s z /output przekraczającego limit (%d > %d B)",
+            filename,
+            st.st_size,
+            max_bytes,
+        )
+        return None
+
+    real_out = os.path.realpath(output_dir)
+    real_cand = os.path.realpath(candidate)
+    try:
+        if os.path.commonpath([real_out, real_cand]) != real_out or real_cand == real_out:
+            logger.warning("Zablokowano ucieczkę ścieżki poza /output: %s", filename)
+            return None
+    except ValueError:
+        return None
+
+    open_flags = (
+        os.O_RDONLY
+        | getattr(os, "O_NOFOLLOW", 0)
+        | getattr(os, "O_NONBLOCK", 0)
+        | getattr(os, "O_BINARY", 0)
+    )
+    fd = None
+    try:
+        fd = os.open(candidate, open_flags)
+        fst = os.fstat(fd)
+        if not stat.S_ISREG(fst.st_mode) or fst.st_size > max_bytes:
+            logger.warning("Odrzucono deskryptor pliku %s po weryfikacji fstat", filename)
+            return None
+        with os.fdopen(fd, "rb") as f:
+            fd = None
+            data = f.read(max_bytes + 1)
+        if len(data) > max_bytes:
+            logger.warning("Plik %s urósł ponad limit podczas odczytu", filename)
+            return None
+        return data.decode("utf-8")
+    except Exception as exc:
+        logger.warning("Nie udało się bezpiecznie odczytać pliku %s: %s", filename, exc)
+        return None
+    finally:
+        if fd is not None:
+            try:
+                os.close(fd)
+            except OSError:
+                pass
+
+
+async def _force_remove_container(
+    container_name: str, proc: asyncio.subprocess.Process | None
+) -> None:
+    """Ubija lokalny proces klienta docker oraz wymusza usunięcie kontenera w demonie."""
+    if proc and proc.returncode is None:
+        try:
+            proc.kill()
+        except Exception:
+            pass
+    try:
+        kill_proc = await asyncio.create_subprocess_exec(
+            "docker",
+            "rm",
+            "-f",
+            container_name,
+            stdout=asyncio.subprocess.DEVNULL,
+            stderr=asyncio.subprocess.DEVNULL,
+        )
+        await kill_proc.wait()
+    except Exception as exc:
+        logger.error("Nie udało się wymusić usunięcia kontenera %s: %s", container_name, exc)
 
 
 @dataclass
@@ -189,15 +318,18 @@ async def execute_code_in_sandbox(
     timeout: float | None = None,
     memory_limit: str | None = None,
     cpu_limit: str | None = None,
+    pids_limit: int | None = None,
 ) -> SandboxResult:
     """
-    Uruchamia kod w izolowanym kontenerze Docker i przechwytuje stdout, stderr oraz wykresy.
+    Uruchamia kod w izolowanym, utwardzonym kontenerze Docker i przechwytuje wyniki.
     """
     settings = get_settings()
     timeout = timeout if timeout is not None else settings.sandbox_timeout_seconds
     memory = memory_limit or settings.sandbox_memory_limit
     cpus = cpu_limit or settings.sandbox_cpu_limit
+    pids = pids_limit if pids_limit is not None else settings.sandbox_pids_limit
     image = settings.sandbox_image
+    semaphore = _get_sandbox_semaphore(settings.sandbox_max_concurrent)
 
     run_id = uuid.uuid4().hex[:12]
     container_name = f"sandbox_run_{run_id}"
@@ -208,7 +340,7 @@ async def execute_code_in_sandbox(
     ).replace("\\", "/")
     os.makedirs(output_dir, exist_ok=True)
     try:
-        os.chmod(output_dir, 0o777)
+        os.chmod(output_dir, 0o1777)
     except Exception:
         pass
 
@@ -219,14 +351,31 @@ async def execute_code_in_sandbox(
         container_name,
         "--rm",
         "-i",
+        "--read-only",
+        "--cap-drop=ALL",
+        "--security-opt=no-new-privileges:true",
+        f"--pids-limit={pids}",
         f"--memory={memory}",
+        f"--memory-swap={memory}",
         f"--cpus={cpus}",
         "--network",
         "none",
         "--env",
         "MPLBACKEND=Agg",
+        "--env",
+        "MPLCONFIGDIR=/tmp/matplotlib",
+        "--env",
+        "PYTHONDONTWRITEBYTECODE=1",
+        "--env",
+        "POLARS_MAX_THREADS=4",
+        "--env",
+        "OMP_NUM_THREADS=4",
+        "--env",
+        "OPENBLAS_NUM_THREADS=4",
         "--tmpfs",
-        "/tmp:rw,size=256m",
+        "/tmp:rw,noexec,nosuid,size=256m",
+        "--tmpfs",
+        "/workspace:rw,noexec,nosuid,size=64m,uid=1000,gid=1000",
         "--mount",
         f"type=bind,src={_to_host_path(output_dir)},dst=/output",
     ]
@@ -274,20 +423,22 @@ async def execute_code_in_sandbox(
     timed_out = False
 
     try:
-        proc = await asyncio.create_subprocess_exec(
-            *cmd,
-            stdin=asyncio.subprocess.PIPE,
-            stdout=asyncio.subprocess.PIPE,
-            stderr=asyncio.subprocess.PIPE,
-        )
+        async with semaphore:
+            start_time = time.perf_counter()
+            proc = await asyncio.create_subprocess_exec(
+                *cmd,
+                stdin=asyncio.subprocess.PIPE,
+                stdout=asyncio.subprocess.PIPE,
+                stderr=asyncio.subprocess.PIPE,
+            )
 
-        stdout_bytes, stderr_bytes = await asyncio.wait_for(
-            proc.communicate(input=script_to_run.encode("utf-8")),
-            timeout=timeout,
-        )
+            stdout_bytes, stderr_bytes = await asyncio.wait_for(
+                proc.communicate(input=script_to_run.encode("utf-8")),
+                timeout=timeout,
+            )
         exit_code = proc.returncode or 0
-        stdout = stdout_bytes.decode("utf-8", errors="replace")
-        stderr = stderr_bytes.decode("utf-8", errors="replace")
+        stdout = _truncate_stream(stdout_bytes)
+        stderr = _truncate_stream(stderr_bytes)
         if exit_code == OUT_OF_MEMORY_EXIT_CODE:
             stderr += (
                 f"Błąd: Skrypt przekroczył limit pamięci Sandboxa ({memory}). "
@@ -301,25 +452,18 @@ async def execute_code_in_sandbox(
         stdout = ""
         stderr = f"Błąd: Przekroczono limit czasu wykonania skryptu ({timeout:.1f} s)."
         logger.warning("Sandbox execution timed out for container %s", container_name)
+        await _force_remove_container(container_name, proc)
 
-        if proc:
+    except asyncio.CancelledError:
+        logger.warning("Sandbox execution cancelled; cleaning up container %s", container_name)
+        await asyncio.shield(_force_remove_container(container_name, proc))
+        shutil.rmtree(output_dir, ignore_errors=True)
+        if staged_dataset_path and os.path.exists(staged_dataset_path):
             try:
-                proc.kill()
-            except Exception:
+                os.remove(staged_dataset_path)
+            except OSError:
                 pass
-
-        try:
-            kill_proc = await asyncio.create_subprocess_exec(
-                "docker",
-                "rm",
-                "-f",
-                container_name,
-                stdout=asyncio.subprocess.DEVNULL,
-                stderr=asyncio.subprocess.DEVNULL,
-            )
-            await kill_proc.wait()
-        except Exception as e:
-            logger.error("Nie udało się wymusić usunięcia kontenera %s: %s", container_name, e)
+        raise
 
     except FileNotFoundError:
         exit_code = 127
@@ -335,33 +479,29 @@ async def execute_code_in_sandbox(
         execution_time_ms = int((time.perf_counter() - start_time) * 1000)
 
     output_objects: list[dict] = []
-    objects_json_path = os.path.join(output_dir, "objects.json")
-    if os.path.exists(objects_json_path):
+    objects_raw = _safe_read_output_text(output_dir, "objects.json")
+    if objects_raw is not None:
         try:
-            with open(objects_json_path, encoding="utf-8") as f:
-                output_objects = json.load(f)
+            parsed_objects = json.loads(objects_raw)
+            if isinstance(parsed_objects, list):
+                output_objects = parsed_objects
         except Exception as e:
             logger.warning("Nie udało się sparsować pliku objects.json: %s", e)
 
     chart_data = None
-    chart_json_path = os.path.join(output_dir, "chart.json")
-    chart_html_path = os.path.join(output_dir, "chart.html")
+    chart_json_raw = _safe_read_output_text(output_dir, "chart.json")
+    chart_html_raw = (
+        None if chart_json_raw is not None else _safe_read_output_text(output_dir, "chart.html")
+    )
 
-    if os.path.exists(chart_json_path):
+    if chart_json_raw is not None:
         try:
-            with open(chart_json_path, encoding="utf-8") as f:
-                chart_data = json.load(f)
+            chart_data = json.loads(chart_json_raw)
         except Exception as e:
             logger.warning("Nie udało się sparsować pliku chart.json: %s", e)
-    elif os.path.exists(chart_html_path):
-        try:
-            with open(chart_html_path, encoding="utf-8") as f:
-                chart_data = {"format": "html", "html": f.read()}
-                output_objects.insert(
-                    0, {"kind": "chart", "name": "chart.html", "data": chart_data}
-                )
-        except Exception as e:
-            logger.warning("Nie udało się odczytać pliku chart.html: %s", e)
+    elif chart_html_raw is not None:
+        chart_data = {"format": "html", "html": chart_html_raw}
+        output_objects.insert(0, {"kind": "chart", "name": "chart.html", "data": chart_data})
 
     if chart_data is None:
         first_chart = next((o["data"] for o in output_objects if o.get("kind") == "chart"), None)

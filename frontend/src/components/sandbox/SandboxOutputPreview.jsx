@@ -3,6 +3,16 @@ import { PlotlyChart } from "../common/PlotlyChart";
 import { useDatasetStore } from "../../store/useDatasetStore";
 import { PinToDashboardModal } from "../dashboards/PinToDashboardModal";
 
+const SANDBOX_HTML_CSP =
+  "<meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; font-src data:; connect-src 'none'; form-action 'none'; base-uri 'none';\">";
+
+function withSandboxCsp(rawHtml = "") {
+  if (/<head[\s>]/i.test(rawHtml)) {
+    return rawHtml.replace(/<head([\s>])/i, `<head$1${SANDBOX_HTML_CSP}`);
+  }
+  return `<!doctype html><html><head>${SANDBOX_HTML_CSP}</head><body>${rawHtml}</body></html>`;
+}
+
 function buildItemsList(result) {
   if (!result) return [];
   if (
@@ -125,8 +135,9 @@ export function SandboxOutputPreview({ isRunning, result }) {
           ) : chartData.format === "html" ? (
             <iframe
               title={`Podgląd ${activeItem.name}`}
-              srcDoc={chartData.html}
+              srcDoc={withSandboxCsp(chartData.html)}
               sandbox="allow-scripts"
+              referrerPolicy="no-referrer"
               className="w-full h-full border-0 rounded-lg bg-paper"
             />
           ) : (
