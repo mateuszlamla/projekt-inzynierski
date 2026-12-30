@@ -1,10 +1,16 @@
-import { BarChartSettings } from "./nodes/BarChartSettings";
+import {
+  BarChartSettings,
+  BoxChartSettings,
+  HeatmapChartSettings,
+  LineChartSettings,
+  PieChartSettings,
+  ScatterChartSettings,
+} from "./nodes/ChartNodeSettings";
 import { ChiSquareSettings } from "./nodes/ChiSquareSettings";
 import { CorrelationSettings } from "./nodes/CorrelationSettings";
 import { CsvUploadSettings } from "./nodes/CsvUploadSettings";
 import { DataViewSettings } from "./nodes/DataViewSettings";
 import { DescriptiveStatsSettings } from "./nodes/DescriptiveStatsSettings";
-import { LineChartSettings } from "./nodes/LineChartSettings";
 import { KMeansSettings } from "./nodes/KMeansSettings";
 import { LinearRegressionSettings } from "./nodes/LinearRegressionSettings";
 import { OutliersSettings } from "./nodes/OutliersSettings";
@@ -91,18 +97,46 @@ export const NODE_CATEGORIES = [
         outputs: 1,
       },
       {
-        type: "table_view",
-        label: "Podgląd danych",
-        icon: "FileText",
-        inputs: 1,
-        outputs: 0,
-      },
-      {
         type: "line_chart",
         label: "Wykres liniowy",
         icon: "LineChart",
         inputs: 1,
         outputs: 1,
+      },
+      {
+        type: "scatter_chart",
+        label: "Wykres punktowy",
+        icon: "ScatterChart",
+        inputs: 1,
+        outputs: 1,
+      },
+      {
+        type: "pie_chart",
+        label: "Wykres kołowy",
+        icon: "PieChart",
+        inputs: 1,
+        outputs: 1,
+      },
+      {
+        type: "heatmap_chart",
+        label: "Mapa ciepła",
+        icon: "HeatmapChart",
+        inputs: 1,
+        outputs: 1,
+      },
+      {
+        type: "box_chart",
+        label: "Wykres pudełkowy",
+        icon: "BoxChart",
+        inputs: 1,
+        outputs: 1,
+      },
+      {
+        type: "table_view",
+        label: "Podgląd danych",
+        icon: "FileText",
+        inputs: 1,
+        outputs: 0,
       },
     ],
   },
@@ -196,6 +230,10 @@ export const NODE_SETTINGS = {
   combine: { component: TransformSettings },
   bar_chart: { component: BarChartSettings, wide: true },
   line_chart: { component: LineChartSettings, wide: true },
+  scatter_chart: { component: ScatterChartSettings, wide: true },
+  pie_chart: { component: PieChartSettings, wide: true },
+  heatmap_chart: { component: HeatmapChartSettings, wide: true },
+  box_chart: { component: BoxChartSettings, wide: true },
   table_view: { component: DataViewSettings, wide: true },
   descriptive_stats: { component: DescriptiveStatsSettings, wide: true },
   correlation: { component: CorrelationSettings, wide: true },

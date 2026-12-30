@@ -46,6 +46,23 @@ def _should_bin_scatter(req: ChartDataRequest, points: int) -> bool:
     return chart_type == "scatter" and points > DEFAULT_SCATTER_THRESHOLD
 
 
+def _resolve_sort_order(
+    lf: pl.LazyFrame, req: ChartDataRequest, chart_type: str, effective_agg: str
+) -> str:
+    """
+    Dla domyślnego sortowania ('none') porządkuje oś X rosnąco na wykresach liniowych
+    oraz wtedy, gdy oś X jest liczbowa lub czasowa (zamiast kolejności wystąpienia).
+    """
+    if req.sort_order != "none" or effective_agg in ("none", "raw"):
+        return req.sort_order
+    if chart_type in LINE_SERIES_TYPES:
+        return "alpha"
+    dtype = lf.collect_schema().get(req.x_col)
+    if dtype is not None and (dtype.is_numeric() or dtype.is_temporal()):
+        return "alpha"
+    return req.sort_order
+
+
 def _build_grouped_series(
     df_agg: pl.DataFrame,
     req: ChartDataRequest,
@@ -237,13 +254,16 @@ def build_chart_data(lf: pl.LazyFrame, req: ChartDataRequest) -> dict:
     is_box = chart_type == "box"
     effective_agg = "raw" if is_box else req.aggregation
     effective_limit = None if is_box else req.limit
+    effective_sort = (
+        "none" if is_box else _resolve_sort_order(lf, req, chart_type, effective_agg or "sum")
+    )
 
     df_agg = aggregate_data(
         lf=lf,
         x_col=req.x_col,
         y_col=req.y_col,
         aggregation=effective_agg,
-        sort_order="none" if is_box else req.sort_order,
+        sort_order=effective_sort,
         limit=effective_limit,
         filters=filters,
         group_col=eff_group,

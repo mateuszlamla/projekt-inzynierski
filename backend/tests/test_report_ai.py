@@ -175,6 +175,37 @@ def test_chart_and_regression_facts(loaded):
     assert regression_facts["tabele"][0]["wiersze"][0]["Wartość"] == "10"
 
 
+def test_unified_chart_facts_provide_only_aggregates_for_ai(loaded):
+    fake = FakeDescriber()
+    for chart_type, x_col, y_col in [
+        ("scatter", "ilosc", "sprzedaz"),
+        ("pie", "region", "sprzedaz"),
+        ("heatmap", "region", "produkt"),
+        ("box", "region", "sprzedaz"),
+    ]:
+        sec = _section(
+            {
+                "type": "chart",
+                "request": {
+                    "file_id": "sprzedaz.csv",
+                    "chart_type": chart_type,
+                    "x_col": x_col,
+                    "y_col": y_col,
+                },
+            }
+        )
+        describe_section(sec, loaded, fake)
+
+    types = [facts["typ_wykresu"] for _, facts in fake.calls]
+    assert types == ["punktowy", "kołowy", "mapa ciepła", "pudełkowy"]
+    scatter_facts = fake.calls[0][1]
+    assert "punkty" not in scatter_facts
+    assert scatter_facts["liczba_obserwacji"] == "3"
+    box_facts = fake.calls[3][1]
+    assert box_facts["liczba_grup"] == "2"
+    assert "mediana" in box_facts["rozklady_grup"][0]
+
+
 def test_api_generates_description(client, upload, describer):
     upload()
 

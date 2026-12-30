@@ -82,6 +82,67 @@ export const Icons = {
       <path d="M18.7 8l-5.1 5.2-2.8-2.7L7 14.3"></path>
     </svg>
   ),
+  ScatterChart: () => (
+    <svg
+      width="18"
+      height="18"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+    >
+      <path d="M3 3v18h18"></path>
+      <circle cx="8" cy="15" r="1.5" fill="currentColor"></circle>
+      <circle cx="12" cy="10" r="1.5" fill="currentColor"></circle>
+      <circle cx="16" cy="13" r="1.5" fill="currentColor"></circle>
+      <circle cx="18" cy="7" r="1.5" fill="currentColor"></circle>
+    </svg>
+  ),
+  PieChart: () => (
+    <svg
+      width="18"
+      height="18"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+    >
+      <path d="M21.21 15.89A10 10 0 1 1 8 2.83"></path>
+      <path d="M22 12A10 10 0 0 0 12 2v10z"></path>
+    </svg>
+  ),
+  HeatmapChart: () => (
+    <svg
+      width="18"
+      height="18"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+    >
+      <rect x="3" y="3" width="18" height="18" rx="2"></rect>
+      <path d="M3 9h18M3 15h18M9 3v18M15 3v18"></path>
+      <rect x="9" y="9" width="6" height="6" fill="currentColor" fillOpacity="0.35" stroke="none"></rect>
+      <rect x="15" y="3" width="6" height="6" fill="currentColor" fillOpacity="0.25" stroke="none"></rect>
+    </svg>
+  ),
+  BoxChart: () => (
+    <svg
+      width="18"
+      height="18"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+    >
+      <line x1="8" y1="3" x2="16" y2="3"></line>
+      <line x1="12" y1="3" x2="12" y2="7"></line>
+      <rect x="7" y="7" width="10" height="10" rx="1"></rect>
+      <line x1="7" y1="12" x2="17" y2="12"></line>
+      <line x1="12" y1="17" x2="12" y2="21"></line>
+      <line x1="8" y1="21" x2="16" y2="21"></line>
+    </svg>
+  ),
   Sigma: () => (
     <svg
       width="18"

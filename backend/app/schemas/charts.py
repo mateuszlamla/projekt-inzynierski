@@ -10,10 +10,25 @@ class ChartFilter(BaseModel):
 
 
 class LineChartRequest(BaseModel):
-    # Te same parametry co GET /plot/line, używane przez sekcję raportu
+    # Parametry wykresu liniowego (kompatybilne wstecznie z GET /plot/line i sekcją raportu)
     file_id: str
     x_col: str
     y_col: str
+    group_col: str | None = None
+    aggregation: str = "sum"
+    sort_order: str = "none"
+    limit: int | None = None
+    color: str = "#2563eb"
+    palette: str = "custom"
+    theme: str = "white"
+    title: str | None = None
+    x_label: str | None = None
+    y_label: str | None = None
+    rotation: int = 45
+    show_grid: bool = True
+    show_values: bool = False
+    filters: list[ChartFilter] | None = None
+    downsample: bool | None = None
     downsample_threshold: int = 1000
 
 
@@ -21,6 +36,7 @@ class BarChartRequest(BaseModel):
     file_id: str
     x_col: str
     y_col: str
+    group_col: str | None = None
     aggregation: str = "sum"  # sum, mean, count, min, max, median
     sort_order: str = "none"  # none, desc, asc, alpha
     limit: int | None = None  # np. 5, 10, 20, None

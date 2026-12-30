@@ -226,8 +226,8 @@ def aggregate_data(
             .alias(SIZE_COL_VALUE_ALIAS)
         )
 
-    # 5. Wykonanie operacji grupowania
-    grouped_lf = lf.group_by(group_keys).agg(agg_list)
+    # 5. Wykonanie operacji grupowania (maintain_order zapobiega losowej kolejności hash-tabeli)
+    grouped_lf = lf.group_by(group_keys, maintain_order=True).agg(agg_list)
 
     # 6. Sortowanie
     if sort_order == "desc":
