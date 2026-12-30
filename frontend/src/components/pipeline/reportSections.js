@@ -18,6 +18,7 @@ export const REPORTABLE_NODE_TYPES = {
   chi_square: "chi_square",
   outliers: "outliers",
   kmeans: "kmeans",
+  pca: "pca",
 };
 
 // Stan sekcji widoczny w ustawieniach raportu

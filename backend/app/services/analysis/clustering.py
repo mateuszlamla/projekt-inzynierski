@@ -1,4 +1,3 @@
-from collections.abc import Iterator
 from typing import Any
 
 import numpy as np
@@ -6,12 +5,15 @@ import polars as pl
 
 from app.exceptions import InvalidRequestError
 from app.services.analysis.common import (
+    batches,
     finite,
     format_precise,
     load_library,
     metric,
     resolve_numeric_columns,
+    sample_indices,
     table,
+    take_rows,
 )
 from app.services.analysis.plots import cluster_plots
 from app.services.formatting import format_number
@@ -40,26 +42,6 @@ def _structure(silhouette: float) -> str:
     if silhouette <= 0.7:
         return "struktura klastrów jest wyraźna"
     return "struktura klastrów jest silna"
-
-
-def _sample(rng: np.random.Generator, size: int, limit: int) -> np.ndarray:
-    return np.arange(size) if size <= limit else np.sort(rng.choice(size, limit, replace=False))
-
-
-def _batches(data: pl.LazyFrame) -> Iterator[np.ndarray]:
-    for batch in data.collect_batches(chunk_size=BATCH_ROWS):
-        for part in batch.iter_slices(BATCH_ROWS):
-            yield part.to_numpy()
-
-
-def _rows(data: pl.LazyFrame, indices: np.ndarray) -> np.ndarray:
-    """Wiersze o podanych, posortowanych numerach, bez wczytywania całych danych."""
-    picked, offset = [], 0
-    for batch in _batches(data):
-        start, stop = np.searchsorted(indices, [offset, offset + len(batch)])
-        picked.append(batch[indices[start:stop] - offset])
-        offset += len(batch)
-    return np.concatenate(picked)
 
 
 def kmeans(
@@ -104,12 +86,12 @@ def kmeans(
         return (values - mean) / scale
 
     rng = np.random.default_rng(SEED)
-    sweep_rows = _sample(rng, n, SWEEP_SAMPLE)
-    plot_rows = _sample(rng, n, PLOT_SAMPLE)
-    fit_rows = _sample(rng, n, FIT_SAMPLE)
+    sweep_rows = sample_indices(rng, n, SWEEP_SAMPLE)
+    plot_rows = sample_indices(rng, n, PLOT_SAMPLE)
+    fit_rows = sample_indices(rng, n, FIT_SAMPLE)
     # Wszystkie próbki zbierane są w jednym przejściu przez dane
     needed = np.union1d(np.union1d(sweep_rows, plot_rows), fit_rows)
-    sample = _rows(data, needed)
+    sample = take_rows(data, needed, BATCH_ROWS)
 
     def pick(rows: np.ndarray) -> np.ndarray:
         return sample[np.searchsorted(needed, rows)]
@@ -130,7 +112,7 @@ def kmeans(
     for candidate in range(MIN_K, max(max_k, k or 0) + 1):
         model = model_class(candidate, n_init=10, random_state=SEED).fit(sweep_data)
         # Losowanie wewnątrz silhouette_score mogłoby trafić tylko na jeden klaster
-        chosen = _sample(np.random.default_rng(SEED), len(sweep_data), SILHOUETTE_SAMPLE)
+        chosen = sample_indices(np.random.default_rng(SEED), len(sweep_data), SILHOUETTE_SAMPLE)
         found = len(np.unique(model.labels_[chosen]))
         score = (
             float(silhouette_score(sweep_data[chosen], model.labels_[chosen]))
@@ -148,7 +130,7 @@ def kmeans(
     sizes = np.zeros(k, dtype=np.int64)
     sums = np.zeros((k, len(columns)))
     products = np.zeros((len(columns), len(columns)))
-    for batch in _batches(data):
+    for batch in batches(data, BATCH_ROWS):
         features = standardized(batch)
         found = model.predict(features)
         sizes += np.bincount(found, minlength=k)

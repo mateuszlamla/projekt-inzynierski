@@ -213,6 +213,21 @@ export const Icons = {
       <path d="M6 16h.01M9 18h.01M16 7h.01M18 8h.01"></path>
     </svg>
   ),
+  // Chmura punktów i jej dwie główne osie
+  Components: () => (
+    <svg
+      width="18"
+      height="18"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+    >
+      <path d="M3 21L21 3M15 3h6v6"></path>
+      <path d="M6 9l8 8"></path>
+      <path d="M7 15h.01M9 17h.01M15 11h.01M17 13h.01"></path>
+    </svg>
+  ),
   Report: () => (
     <svg
       width="18"

@@ -9,6 +9,7 @@ from app.schemas.analysis import (
     KMeansRequest,
     LinearRegressionRequest,
     OutliersRequest,
+    PCARequest,
     TTestRequest,
 )
 from app.services.analysis.clustering import kmeans
@@ -16,6 +17,7 @@ from app.services.analysis.correlation import correlations
 from app.services.analysis.descriptive_stats import describe
 from app.services.analysis.hypothesis_tests import chi_square, group_values, t_test
 from app.services.analysis.outliers import find_outliers
+from app.services.analysis.pca import pca
 from app.services.analysis.regression import linear_regression
 from app.services.datasets.registry import DatasetRegistry
 
@@ -71,6 +73,13 @@ def cluster_kmeans(req: KMeansRequest, registry: DatasetRegistry = Depends(get_r
     """Klasteryzacja k-średnich: centra klastrów, silhouette i dobór liczby klastrów."""
     lf = registry.get_lazy_frame(req.file_id)
     return {"status": "success", **kmeans(lf, req.columns, req.k, req.standardize)}
+
+
+@router.post("/analysis/pca")
+def principal_components(req: PCARequest, registry: DatasetRegistry = Depends(get_registry)):
+    """Analiza głównych składowych: wyjaśniona zmienność, ładunki i wykres składowych."""
+    lf = registry.get_lazy_frame(req.file_id)
+    return {"status": "success", **pca(lf, req.columns, req.components, req.standardize)}
 
 
 @router.post("/ml/linear_regression")

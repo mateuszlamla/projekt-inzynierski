@@ -9,6 +9,7 @@ from app.schemas.analysis import (
     KMeansRequest,
     LinearRegressionRequest,
     OutliersRequest,
+    PCARequest,
     TTestRequest,
 )
 from app.schemas.charts import BarChartRequest, ChartRenderRequest, LineChartRequest
@@ -100,6 +101,11 @@ class KMeansSection(ResultSection):
     request: KMeansRequest
 
 
+class PCASection(ResultSection):
+    type: Literal["pca"]
+    request: PCARequest
+
+
 ReportSection = Annotated[
     TextSection
     | BarChartSection
@@ -111,7 +117,8 @@ ReportSection = Annotated[
     | TTestSection
     | ChiSquareSection
     | OutliersSection
-    | KMeansSection,
+    | KMeansSection
+    | PCASection,
     Field(discriminator="type"),
 ]
 
@@ -126,7 +133,8 @@ ResultReportSection = Annotated[
     | TTestSection
     | ChiSquareSection
     | OutliersSection
-    | KMeansSection,
+    | KMeansSection
+    | PCASection,
     Field(discriminator="type"),
 ]
 

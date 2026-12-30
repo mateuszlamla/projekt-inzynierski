@@ -12,9 +12,11 @@ takie same w oknie węzła, w raporcie PDF i w zestawieniu dla modelu językoweg
 
 import importlib
 import math
+from collections.abc import Iterator
 from types import ModuleType
 from typing import Any
 
+import numpy as np
 import polars as pl
 
 from app.exceptions import InvalidRequestError, ServiceUnavailableError
@@ -61,6 +63,28 @@ def finite(col: str) -> pl.Expr:
     """Kolumna jako Float64, w której NaN i nieskończoności są brakami danych."""
     value = pl.col(col).cast(pl.Float64, strict=False)
     return pl.when(value.is_finite()).then(value).otherwise(None).alias(col)
+
+
+def sample_indices(rng: np.random.Generator, size: int, limit: int) -> np.ndarray:
+    """Posortowane numery wierszy: wszystkie albo losowe `limit` z nich."""
+    return np.arange(size) if size <= limit else np.sort(rng.choice(size, limit, replace=False))
+
+
+def batches(data: pl.LazyFrame, size: int) -> Iterator[np.ndarray]:
+    """Dane po kawałku, żeby nie trzymać całego zbioru w pamięci."""
+    for batch in data.collect_batches(chunk_size=size):
+        for part in batch.iter_slices(size):
+            yield part.to_numpy()
+
+
+def take_rows(data: pl.LazyFrame, indices: np.ndarray, size: int) -> np.ndarray:
+    """Wiersze o podanych, posortowanych numerach, bez wczytywania całych danych."""
+    picked, offset = [], 0
+    for batch in batches(data, size):
+        start, stop = np.searchsorted(indices, [offset, offset + len(batch)])
+        picked.append(batch[indices[start:stop] - offset])
+        offset += len(batch)
+    return np.concatenate(picked)
 
 
 def number_or_none(value: Any) -> float | None:

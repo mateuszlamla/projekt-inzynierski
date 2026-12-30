@@ -18,6 +18,7 @@ from app.schemas.reports import (
     KMeansSection,
     LineChartSection,
     OutliersSection,
+    PCASection,
     RegressionSection,
     ReportRequest,
     TextSection,
@@ -29,6 +30,7 @@ from app.services.analysis.correlation import METHODS, correlations
 from app.services.analysis.descriptive_stats import describe
 from app.services.analysis.hypothesis_tests import chi_square, t_test
 from app.services.analysis.outliers import find_outliers
+from app.services.analysis.pca import pca
 from app.services.analysis.regression import linear_regression
 from app.services.charts.aggregation import AGGREGATION_LABELS
 from app.services.charts.bar_chart import build_bar_chart
@@ -68,6 +70,7 @@ FALLBACK_HEADINGS = {
     "chi_square": "Test chi-kwadrat",
     "outliers": "Wartości odstające",
     "kmeans": "Klasteryzacja k-średnich",
+    "pca": "Analiza głównych składowych (PCA)",
 }
 
 
@@ -367,6 +370,12 @@ def _kmeans(section: KMeansSection, registry: DatasetRegistry) -> dict:
     return _analysis(section.heading or "Klasteryzacja k-średnich", result)
 
 
+def _pca(section: PCASection, registry: DatasetRegistry) -> dict:
+    req = section.request
+    result = pca(registry.get_lazy_frame(req.file_id), req.columns, req.components, req.standardize)
+    return _analysis(section.heading or "Analiza głównych składowych (PCA)", result)
+
+
 SECTION_BUILDERS: dict[str, Callable[..., dict]] = {
     "text": _text,
     "bar_chart": _bar_chart,
@@ -379,6 +388,7 @@ SECTION_BUILDERS: dict[str, Callable[..., dict]] = {
     "chi_square": _chi_square,
     "outliers": _outliers,
     "kmeans": _kmeans,
+    "pca": _pca,
 }
 
 

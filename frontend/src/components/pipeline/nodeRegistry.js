@@ -12,6 +12,7 @@ import { CsvUploadSettings } from "./nodes/CsvUploadSettings";
 import { DataViewSettings } from "./nodes/DataViewSettings";
 import { DescriptiveStatsSettings } from "./nodes/DescriptiveStatsSettings";
 import { KMeansSettings } from "./nodes/KMeansSettings";
+import { PCASettings } from "./nodes/PCASettings";
 import { LinearRegressionSettings } from "./nodes/LinearRegressionSettings";
 import { OutliersSettings } from "./nodes/OutliersSettings";
 import { ReportSettings } from "./nodes/ReportSettings";
@@ -187,13 +188,13 @@ export const NODE_CATEGORIES = [
         inputs: 1,
         outputs: 1,
       },
-    ],
-  },
-  {
-    category: "Machine Learning",
-    color: "bg-yellow-500 border-yellow-600",
-    headerColor: "bg-yellow-100 text-yellow-800",
-    items: [
+      {
+        type: "pca",
+        label: "PCA (składowe)",
+        icon: "Components",
+        inputs: 1,
+        outputs: 1,
+      },
       {
         type: "linear_regression",
         label: "Regresja liniowa",
@@ -241,6 +242,7 @@ export const NODE_SETTINGS = {
   chi_square: { component: ChiSquareSettings, wide: true },
   outliers: { component: OutliersSettings, wide: true },
   kmeans: { component: KMeansSettings, wide: true },
+  pca: { component: PCASettings, wide: true },
   linear_regression: { component: LinearRegressionSettings, wide: true },
   report: { component: ReportSettings, wide: true },
 };

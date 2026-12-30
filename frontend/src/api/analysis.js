@@ -47,6 +47,11 @@ export const analysisApi = {
     return res.data;
   },
 
+  getPCA: async (payload) => {
+    const res = await apiClient.post("/analysis/pca", payload, NO_TIMEOUT);
+    return res.data;
+  },
+
   trainLinearRegression: async (payload) => {
     const res = await apiClient.post("/ml/linear_regression", payload, NO_TIMEOUT);
     return res.data;
