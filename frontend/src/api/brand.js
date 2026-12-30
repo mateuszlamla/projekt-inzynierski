@@ -12,7 +12,7 @@ export const brandApi = {
     return withLogoUrl(res.data);
   },
 
-  // primary_color i font: null przywraca wygląd domyślny
+  // Kolory i czcionki (także report_*): null przywraca wartość domyślną
   update: async (changes) => {
     const res = await apiClient.put("/api/brand", changes);
     return withLogoUrl(res.data);

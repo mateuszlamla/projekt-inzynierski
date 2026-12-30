@@ -1,7 +1,13 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { brandInitials, contrast, isHexColor, textOnBrand } from "../src/utils/brandColors.js";
+import {
+  brandInitials,
+  contrast,
+  isHexColor,
+  readableOnWhite,
+  textOnBrand,
+} from "../src/utils/brandColors.js";
 
 test("rozpoznaje tylko pełny zapis #rrggbb", () => {
   assert.ok(isHexColor("#1D4ed8"));
@@ -17,6 +23,13 @@ test("tekst na kolorze marki jest czytelny", () => {
   assert.equal(textOnBrand("#ffffff"), "#0f172a");
   for (const color of ["#ff0000", "#00ff00", "#0000ff", "#808080", "#ea580c", "#0ea5e9"]) {
     assert.ok(contrast(color, textOnBrand(color)) >= 4, color);
+  }
+});
+
+test("tekst raportu w kolorze marki jest czytelny na białym", () => {
+  assert.equal(readableOnWhite("#0f766e"), "#0f766e");
+  for (const color of ["#ffff00", "#ffffff", "#f59e0b", "#00ff00", "#000000"]) {
+    assert.ok(contrast(readableOnWhite(color), "#ffffff") >= 4.5, color);
   }
 });
 

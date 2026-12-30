@@ -17,6 +17,8 @@ def _profile(brand: Brand) -> dict:
             "name": brand.name,
             "primary_color": brand.primary_color or None,
             "font": brand.font or None,
+            "report_primary_color": brand.report_primary_color or None,
+            "report_font": brand.report_font or None,
             "logo_url": f"/api/brand/logo?v={version}" if brand.logo else None,
         },
         "fonts": [{"value": key, "label": font["label"]} for key, font in BRAND_FONTS.items()],
