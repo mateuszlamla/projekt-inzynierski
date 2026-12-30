@@ -187,13 +187,6 @@ export const NODE_CATEGORIES = [
         inputs: 1,
         outputs: 1,
       },
-    ],
-  },
-  {
-    category: "Machine Learning",
-    color: "bg-yellow-500 border-yellow-600",
-    headerColor: "bg-yellow-100 text-yellow-800",
-    items: [
       {
         type: "linear_regression",
         label: "Regresja liniowa",
