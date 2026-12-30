@@ -11,6 +11,7 @@ Zasady:
 - Nie przepisuj tabeli, bo czytelnik ma ją tuż obok. Podaj najwyżej 4 liczby, tylko te, które potwierdzają wniosek. Pomiń metryki techniczne (np. stopnie swobody, błąd standardowy), chyba że zmieniają wniosek.
 - Wyjaśniaj znaczenie wyniku prostym językiem, np. zamiast samego „r = -0,7” napisz, że gdy jedna wartość rośnie, druga zwykle maleje.
 - Przy klastrach opisz krótko, czym każda grupa różni się od pozostałych (np. „najwyższa cena i największy silnik”), zamiast wymieniać jej średnie.
+- Przy analizie głównych składowych (PCA) wyjaśnij, ile zmienności opisują pierwsze składowe i które kolumny zmieniają się razem.
 - Przy wykresie opisz kształt: trend, wyraźne odstępstwa, podobne grupy. Pole „liczba_wierszy” przy punkcie mówi, z ilu wierszy danych powstał; nie wyciągaj wniosków z punktów opartych na kilku wierszach, a jeśli taki punkt się wyróżnia, napisz to.
 - Pole „skew” to współczynnik skośności: bliski 0 oznacza rozkład w przybliżeniu symetryczny. Nie oceniaj skośności z samej różnicy średniej i mediany.
 - Przy regresji oceń dopasowanie na podstawie R² i nie twierdź, że zależność oznacza związek przyczynowy.

@@ -8,7 +8,7 @@ import io
 
 import numpy as np
 from matplotlib.figure import Figure
-from matplotlib.ticker import FuncFormatter
+from matplotlib.ticker import FuncFormatter, MaxNLocator
 
 from app.services.formatting import format_number
 
@@ -166,4 +166,59 @@ def cluster_plots(
         ax.yaxis.set_major_formatter(_number_axis)
         ax.grid(True, **GRID)
     ax.set_xlabel("Liczba klastrów k", fontsize=8)
+    return _to_base64(fig)
+
+
+def pca_plots(
+    scores: np.ndarray, loadings: np.ndarray, columns: list[str], shares: np.ndarray
+) -> str:
+    """Wiersze i kolumny w układzie dwóch pierwszych składowych oraz wykres osypiska."""
+    fig = Figure(figsize=(9, 4.4), layout="constrained")
+    biplot, scree = fig.subplots(1, 2, width_ratios=[1.4, 1])
+    biplot.scatter(scores[:, 0], scores[:, 1], s=10, alpha=0.35, color=COLORS[0])
+    # Ładunki są z zakresu od -1 do 1, więc strzałki są rozciągane do rozrzutu punktów
+    stretch = 0.85 * max(float(np.abs(scores).max()), 1e-12)
+    stretch /= max(float(np.hypot(loadings[:, 0], loadings[:, 1]).max()), 1e-12)
+    tips = loadings * stretch
+    for x, y in tips:
+        biplot.annotate(
+            "", xy=(x, y), xytext=(0, 0), arrowprops={"arrowstyle": "->", "color": COLORS[6]}
+        )
+    # Podpisy strzałek o podobnym kierunku nachodziłyby na siebie, więc są rozsuwane w pionie
+    gap = 0.14 * stretch
+    for side, align in ((tips[:, 0] >= 0, "left"), (tips[:, 0] < 0, "right")):
+        previous = -np.inf
+        for i in sorted(np.flatnonzero(side), key=lambda i: tips[i, 1]):
+            x, y = tips[i]
+            previous = max(float(y), previous + gap)
+            biplot.text(x, previous, _short(columns[i]), fontsize=8, color="#0f172a", ha=align)
+            # Podpis ma ok. 0,06 rozciągnięcia na znak i musi zmieścić się w osiach
+            width = 0.045 * stretch * len(_short(columns[i]))
+            biplot.update_datalim([(x + (width if align == "left" else -width), previous + gap)])
+    biplot.update_datalim(tips)
+    biplot.autoscale_view()
+    biplot.set_xlabel("Składowa główna 1")
+    biplot.set_ylabel("Składowa główna 2")
+    biplot.xaxis.set_major_formatter(_number_axis)
+    biplot.yaxis.set_major_formatter(_number_axis)
+    biplot.grid(True, **GRID)
+
+    numbers = range(1, len(shares) + 1)
+    scree.bar(numbers, shares * 100, color=COLORS[2], label="udział")
+    scree.plot(
+        numbers,
+        np.cumsum(shares) * 100,
+        marker="o",
+        markersize=4,
+        color=COLORS[1],
+        label="skumulowany",
+    )
+    scree.set_xlabel("Składowa główna")
+    scree.set_ylabel("Wyjaśniona zmienność (%)")
+    scree.set_ylim(0, 105)
+    scree.xaxis.set_major_locator(MaxNLocator(integer=True))
+    scree.yaxis.set_major_formatter(_number_axis)
+    scree.grid(True, axis="y", **GRID)
+    scree.set_axisbelow(True)
+    scree.legend(fontsize=8)
     return _to_base64(fig)

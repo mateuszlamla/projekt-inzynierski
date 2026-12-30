@@ -66,3 +66,10 @@ class KMeansRequest(BaseModel):
     columns: list[str] | None = None  # None: wszystkie kolumny liczbowe
     k: int | None = Field(default=None, ge=2, le=10)  # None: dobór według silhouette
     standardize: bool = True
+
+
+class PCARequest(BaseModel):
+    file_id: str
+    columns: list[str] | None = None  # None: wszystkie kolumny liczbowe
+    components: int | None = Field(default=None, ge=1, le=10)  # None: do 80% zmienności
+    standardize: bool = True
