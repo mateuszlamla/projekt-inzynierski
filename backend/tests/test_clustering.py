@@ -85,6 +85,21 @@ def test_large_data_is_sampled_but_all_rows_are_assigned(monkeypatch):
     assert [c["size"] for c in result["clusters"]] == [60, 40, 20]
 
 
+def test_model_fitted_on_sample_matches_full_fit(monkeypatch):
+    frame = blobs(sizes=(600, 400, 200), extra=[(pl.col("x") + pl.col("y")).alias("z")])
+    full = kmeans(frame.lazy(), k=3)
+    monkeypatch.setattr(clustering, "FIT_SAMPLE", 150)
+    monkeypatch.setattr(clustering, "BATCH_ROWS", 70)
+
+    result = kmeans(frame.lazy(), k=3)
+
+    assert [c["size"] for c in result["clusters"]] == [600, 400, 200]
+    for got, expected in zip(result["clusters"], full["clusters"], strict=True):
+        assert got["center"] == pytest.approx(expected["center"])
+    assert any("na losowej próbie 150 wierszy" in w for w in result["warnings"])
+    assert not full["warnings"]
+
+
 def test_too_few_distinct_rows():
     lf = pl.DataFrame({"a": [1, 1, 2], "b": [1, 1, 2]}).lazy()
     with pytest.raises(InvalidRequestError, match="Za mało różnych wierszy"):

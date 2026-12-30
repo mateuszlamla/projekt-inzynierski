@@ -1,3 +1,4 @@
+from collections.abc import Iterator
 from typing import Any
 
 import numpy as np
@@ -19,10 +20,14 @@ MIN_K, MAX_K = 2, 10
 SWEEP_MAX_K = 8
 MAX_COLUMNS = 15
 # Dobór k porównuje kilka modeli, a silhouette ma koszt kwadratowy, więc działają na próbkach.
-# Ostateczny model jest uczony na wszystkich wierszach.
+# Ostateczny model jest uczony najwyżej na FIT_SAMPLE wierszach (sklearn kopiuje dane przy
+# uczeniu, więc na dziesiątkach milionów wierszy kończy się pamięć), a potem po kawałku
+# przypisuje do klastrów wszystkie wiersze. Z nich pochodzą liczebności i centra.
 SWEEP_SAMPLE = 10_000
 SILHOUETTE_SAMPLE = 3_000
 PLOT_SAMPLE = 3_000
+FIT_SAMPLE = 200_000
+BATCH_ROWS = 500_000
 SEED = 42
 
 
@@ -39,6 +44,22 @@ def _structure(silhouette: float) -> str:
 
 def _sample(rng: np.random.Generator, size: int, limit: int) -> np.ndarray:
     return np.arange(size) if size <= limit else np.sort(rng.choice(size, limit, replace=False))
+
+
+def _batches(data: pl.LazyFrame) -> Iterator[np.ndarray]:
+    for batch in data.collect_batches(chunk_size=BATCH_ROWS):
+        for part in batch.iter_slices(BATCH_ROWS):
+            yield part.to_numpy()
+
+
+def _rows(data: pl.LazyFrame, indices: np.ndarray) -> np.ndarray:
+    """Wiersze o podanych, posortowanych numerach, bez wczytywania całych danych."""
+    picked, offset = [], 0
+    for batch in _batches(data):
+        start, stop = np.searchsorted(indices, [offset, offset + len(batch)])
+        picked.append(batch[indices[start:stop] - offset])
+        offset += len(batch)
+    return np.concatenate(picked)
 
 
 def kmeans(
@@ -58,22 +79,42 @@ def kmeans(
     if len(columns) > MAX_COLUMNS:
         raise InvalidRequestError(f"Wybierz najwyżej {MAX_COLUMNS} kolumn (jest {len(columns)}).")
 
-    frame = lf.select([finite(c) for c in columns]).collect()
-    raw = frame.to_numpy()
-    complete = ~np.isnan(raw).any(axis=1)
-    data = raw[complete]
-    if len(data) == 0:
+    data = lf.select([finite(c) for c in columns]).drop_nulls()
+    stats = data.select(
+        pl.len().alias("n"),
+        *(pl.col(c).mean().alias(f"mean{i}") for i, c in enumerate(columns)),
+        *(pl.col(c).std(ddof=0).alias(f"std{i}") for i, c in enumerate(columns)),
+        *(pl.col(c).min().alias(f"min{i}") for i, c in enumerate(columns)),
+        *(pl.col(c).max().alias(f"max{i}") for i, c in enumerate(columns)),
+    ).collect(engine="streaming")
+    n = stats["n"].item()
+    if n == 0:
         raise InvalidRequestError("Brak wierszy z kompletem wartości w wybranych kolumnach.")
 
-    rng = np.random.default_rng(SEED)
-    # Odchylenie stałej kolumny bywa różne od zera przez błąd zaokrąglenia średniej
-    is_constant = data.min(axis=0) == data.max(axis=0)
-    constant = [c for c, flag in zip(columns, is_constant, strict=True) if flag]
-    features = data - data.mean(axis=0)
-    if standardize:
-        features = features / np.where(is_constant, 1, data.std(axis=0))
+    def per_column(name: str) -> np.ndarray:
+        return np.array([stats[f"{name}{i}"].item() for i in range(len(columns))])
 
-    sweep_data = features[_sample(rng, len(features), SWEEP_SAMPLE)]
+    # Odchylenie stałej kolumny bywa różne od zera przez błąd zaokrąglenia średniej
+    is_constant = per_column("min") == per_column("max")
+    constant = [c for c, flag in zip(columns, is_constant, strict=True) if flag]
+    mean = per_column("mean")
+    scale = np.where(is_constant, 1, per_column("std")) if standardize else 1
+
+    def standardized(values: np.ndarray) -> np.ndarray:
+        return (values - mean) / scale
+
+    rng = np.random.default_rng(SEED)
+    sweep_rows = _sample(rng, n, SWEEP_SAMPLE)
+    plot_rows = _sample(rng, n, PLOT_SAMPLE)
+    fit_rows = _sample(rng, n, FIT_SAMPLE)
+    # Wszystkie próbki zbierane są w jednym przejściu przez dane
+    needed = np.union1d(np.union1d(sweep_rows, plot_rows), fit_rows)
+    sample = _rows(data, needed)
+
+    def pick(rows: np.ndarray) -> np.ndarray:
+        return sample[np.searchsorted(needed, rows)]
+
+    sweep_data = standardized(pick(sweep_rows))
     distinct = len(np.unique(sweep_data, axis=0))
     # Silhouette wymaga k < liczby punktów, a k-średnich najwyżej tylu klastrów, ile jest punktów
     max_k = min(SWEEP_MAX_K, distinct - 1)
@@ -103,32 +144,52 @@ def kmeans(
         k = max(sweep, key=lambda row: row["silhouette"])["k"]
     silhouette = next(row["silhouette"] for row in sweep if row["k"] == k)
 
-    fitted = model_class(k, n_init=10, random_state=SEED).fit(features).labels_
-    order = np.argsort(-np.bincount(fitted, minlength=k), kind="stable")
-    labels = np.empty(k, dtype=int)
-    labels[order] = np.arange(k)
-    labels = labels[fitted]
+    model = model_class(k, n_init=10, random_state=SEED).fit(standardized(pick(fit_rows)))
+    sizes = np.zeros(k, dtype=np.int64)
+    sums = np.zeros((k, len(columns)))
+    products = np.zeros((len(columns), len(columns)))
+    for batch in _batches(data):
+        features = standardized(batch)
+        found = model.predict(features)
+        sizes += np.bincount(found, minlength=k)
+        # Sumy odchyleń od średniej są dokładne także dla dużych liczb, np. znaczników czasu
+        for col in range(len(columns)):
+            sums[:, col] += np.bincount(found, weights=batch[:, col] - mean[col], minlength=k)
+        products += features.T @ features
+
+    order = np.argsort(-sizes, kind="stable")
+    number = np.empty(k, dtype=int)
+    number[order] = np.arange(k)
+    centers = mean + sums / sizes[:, None]
     clusters = [
         {
             "cluster": i + 1,
-            "size": int((labels == i).sum()),
-            "center": dict(zip(columns, map(float, data[labels == i].mean(axis=0)), strict=True)),
+            "size": int(sizes[found]),
+            "center": dict(zip(columns, map(float, centers[found]), strict=True)),
         }
-        for i in range(k)
+        for i, found in enumerate(order)
     ]
 
-    shown = _sample(rng, len(data), PLOT_SAMPLE)
+    shown = pick(plot_rows)
+    shown_labels = number[model.predict(standardized(shown))]
     if len(columns) == 2:
-        points, axis_labels = data[shown], (columns[0], columns[1])
+        points, axis_labels = shown, (columns[0], columns[1])
     else:
-        # Więcej wymiarów pokazujemy na dwóch głównych składowych (PCA)
-        axes = np.linalg.eigh(np.cov(features, rowvar=False))[1][:, ::-1][:, :2]
-        points, axis_labels = features[shown] @ axes, ("Składowa główna 1", "Składowa główna 2")
+        # Więcej wymiarów pokazujemy na dwóch głównych składowych (PCA).
+        # Cechy mają średnią zero, więc suma iloczynów daje macierz kowariancji.
+        axes = np.linalg.eigh(products / (n - 1))[1][:, ::-1][:, :2]
+        points = standardized(shown) @ axes
+        axis_labels = ("Składowa główna 1", "Składowa główna 2")
 
-    skipped_rows = int(len(raw) - len(data))
+    skipped_rows = int(lf.select(pl.len()).collect(engine="streaming").item() - n)
     warnings = []
     if skipped_rows:
         warnings.append(f"Pominięte wiersze z brakami danych: {format_number(skipped_rows)}.")
+    if n > FIT_SAMPLE:
+        warnings.append(
+            f"Model wyznaczono na losowej próbie {format_number(FIT_SAMPLE)} wierszy, "
+            "a do klastrów przypisano wszystkie."
+        )
     if constant:
         warnings.append(
             f"Kolumny o stałej wartości nie wpływają na podział: {', '.join(constant)}."
@@ -149,7 +210,7 @@ def kmeans(
         "silhouette": silhouette,
         "clusters": clusters,
         "sweep": sweep,
-        "samples_count": len(data),
+        "samples_count": n,
         "skipped_rows": skipped_rows,
         "interpretation": (
             f"{how} ma {k} {'klastry' if k < 5 else 'klastrów'} "
@@ -160,7 +221,7 @@ def kmeans(
             metric("Liczba klastrów k", k),
             {"label": "Dobór k", "value": "automatyczny" if auto else "ręczny"},
             metric("Silhouette", silhouette),
-            metric("Liczba obserwacji", len(data)),
+            metric("Liczba obserwacji", n),
             {"label": "Standaryzacja", "value": "tak" if standardize else "nie"},
         ],
         "tables": [
@@ -182,5 +243,5 @@ def kmeans(
             ),
         ],
         "warnings": warnings,
-        "image": cluster_plots(points, labels[shown], axis_labels, sweep, k),
+        "image": cluster_plots(points, shown_labels, axis_labels, sweep, k),
     }
