@@ -8,8 +8,10 @@ from collections.abc import Callable
 import polars as pl
 
 from app.exceptions import AppError
+from app.schemas.charts import ChartRenderRequest
 from app.schemas.reports import (
     BarChartSection,
+    ChartSection,
     ChiSquareSection,
     CorrelationSection,
     DescriptiveSection,
@@ -30,12 +32,13 @@ from app.services.analysis.outliers import find_outliers
 from app.services.analysis.regression import linear_regression
 from app.services.charts.aggregation import AGGREGATION_LABELS
 from app.services.charts.bar_chart import build_bar_chart
-from app.services.charts.line_chart import build_line_chart
+from app.services.charts.static_chart import build_static_chart_with_payload
 from app.services.datasets.registry import DatasetRegistry
 from app.services.reports.facts import (
     analysis_facts,
     chart_facts,
     descriptive_facts,
+    unified_chart_facts,
 )
 
 FILTER_OPERATORS = {
@@ -57,6 +60,7 @@ FALLBACK_HEADINGS = {
     "text": "Tekst",
     "bar_chart": "Wykres słupkowy",
     "line_chart": "Wykres liniowy",
+    "chart": "Wykres",
     "descriptive": "Statystyki opisowe",
     "regression": "Regresja liniowa",
     "correlation": "Korelacje",
@@ -202,10 +206,38 @@ def _text(section: TextSection, registry: DatasetRegistry) -> dict:
     return {"kind": "text", "heading": section.heading, "paragraphs": paragraphs}
 
 
+CHART_TYPE_HEADINGS = {
+    "bar": "Wykres słupkowy",
+    "line": "Wykres liniowy",
+    "scatter": "Wykres punktowy",
+    "pie": "Wykres kołowy",
+    "heatmap": "Mapa ciepła",
+    "box": "Wykres pudełkowy",
+}
+
+
 def _bar_chart(section: BarChartSection, registry: DatasetRegistry) -> dict:
     req = section.request
     agg_name = AGGREGATION_LABELS.get(req.aggregation, "Wartość")
-    result = build_bar_chart(registry.get_lazy_frame(req.file_id), req)
+    lf = registry.get_lazy_frame(req.file_id)
+    if req.group_col:
+        render_req = ChartRenderRequest(chart_type="bar", **req.model_dump())
+        result, payload = build_static_chart_with_payload(lf, render_req)
+        heading = (
+            section.heading
+            or req.title
+            or f"Wykres słupkowy: {agg_name} {req.y_col} wg {req.x_col} ({req.group_col})"
+        )
+        return {
+            "kind": "chart",
+            "heading": heading,
+            "image": result["image"],
+            "facts": unified_chart_facts(
+                "bar", req.x_col, req.y_col, payload, agg_name, req.group_col
+            ),
+        }
+
+    result = build_bar_chart(lf, req)
     return {
         "kind": "chart",
         "heading": section.heading or f"Wykres słupkowy: {agg_name} {req.y_col} wg {req.x_col}",
@@ -225,19 +257,45 @@ def _bar_chart(section: BarChartSection, registry: DatasetRegistry) -> dict:
 def _line_chart(section: LineChartSection, registry: DatasetRegistry) -> dict:
     req = section.request
     lf = registry.get_lazy_frame(req.file_id)
-    result = build_line_chart(lf, req.x_col, req.y_col, req.downsample_threshold)
+    agg_name = (
+        None
+        if req.aggregation in ("none", "raw")
+        else AGGREGATION_LABELS.get(req.aggregation, "Suma")
+    )
+    render_req = ChartRenderRequest(chart_type="line", **req.model_dump())
+    result, payload = build_static_chart_with_payload(lf, render_req)
+    default_heading = f"Wykres liniowy: {req.y_col} wg {req.x_col}"
+    if req.group_col:
+        default_heading += f" ({req.group_col})"
     return {
         "kind": "chart",
-        "heading": section.heading or f"Wykres liniowy: {req.y_col} wg {req.x_col}",
+        "heading": section.heading or req.title or default_heading,
         "image": result["image"],
-        "facts": chart_facts(
-            "liniowy",
-            req.x_col,
-            req.y_col,
-            **result["data"],
-            aggregation="Suma",
-            evenly_sampled=True,
+        "facts": unified_chart_facts(
+            "line", req.x_col, req.y_col, payload, agg_name, req.group_col
         ),
+    }
+
+
+def _chart(section: ChartSection, registry: DatasetRegistry) -> dict:
+    req = section.request
+    ct = (req.chart_type or "bar").lower()
+    lf = registry.get_lazy_frame(req.file_id)
+    result, payload = build_static_chart_with_payload(lf, req)
+    type_label = CHART_TYPE_HEADINGS.get(ct, "Wykres")
+    agg_name = (
+        None
+        if ct in ("scatter", "box") or req.aggregation in ("none", "raw")
+        else AGGREGATION_LABELS.get(req.aggregation, "Wartość")
+    )
+    detail = f"{agg_name} {req.y_col} wg {req.x_col}" if agg_name else f"{req.y_col} wg {req.x_col}"
+    if req.group_col:
+        detail += f" ({req.group_col})"
+    return {
+        "kind": "chart",
+        "heading": section.heading or req.title or f"{type_label}: {detail}",
+        "image": result["image"],
+        "facts": unified_chart_facts(ct, req.x_col, req.y_col, payload, agg_name, req.group_col),
     }
 
 
@@ -313,6 +371,7 @@ SECTION_BUILDERS: dict[str, Callable[..., dict]] = {
     "text": _text,
     "bar_chart": _bar_chart,
     "line_chart": _line_chart,
+    "chart": _chart,
     "descriptive": _descriptive,
     "regression": _regression,
     "correlation": _correlation,

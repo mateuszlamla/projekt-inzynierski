@@ -464,3 +464,37 @@ def test_unified_chart_render_rejects_unsupported_type_and_unknown_column(client
         },
     )
     assert bad_col.status_code == 422
+
+
+def test_line_chart_sorts_numeric_x_ascending_by_default(client, upload):
+    unsorted_numeric = b"krok,wartosc\n10,100\n2,20\n100,1000\n1,10\n"
+    upload(unsorted_numeric, "num_line.csv")
+
+    data_res = client.post(
+        "/api/chart/data",
+        json={
+            "file_id": "num_line.csv",
+            "chart_type": "line",
+            "x_col": "krok",
+            "y_col": "wartosc",
+            "aggregation": "sum",
+            "sort_order": "none",
+        },
+    )
+    assert data_res.status_code == 200
+    assert data_res.json()["x"] == [1, 2, 10, 100]
+    assert data_res.json()["y"] == [10.0, 20.0, 100.0, 1000.0]
+
+    render_res = client.post(
+        "/api/chart/render",
+        json={
+            "file_id": "num_line.csv",
+            "chart_type": "line",
+            "x_col": "krok",
+            "y_col": "wartosc",
+            "aggregation": "sum",
+            "sort_order": "none",
+        },
+    )
+    assert render_res.status_code == 200
+    assert base64.b64decode(render_res.json()["image"]).startswith(b"\x89PNG\r\n\x1a\n")

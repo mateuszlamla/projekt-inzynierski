@@ -7,6 +7,10 @@
 export const REPORTABLE_NODE_TYPES = {
   bar_chart: "bar_chart",
   line_chart: "line_chart",
+  scatter_chart: "chart",
+  pie_chart: "chart",
+  heatmap_chart: "chart",
+  box_chart: "chart",
   descriptive_stats: "descriptive",
   linear_regression: "regression",
   correlation: "correlation",

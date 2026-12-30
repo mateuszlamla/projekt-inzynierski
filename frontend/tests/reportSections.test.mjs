@@ -200,3 +200,50 @@ test("przy sekcjach z kilku zbiorów tytuł bierze nazwę wgranego pliku", () =>
 
   assert.equal(request.title, "dane");
 });
+
+test("nowe węzły wykresów potoku trafiają do raportu jako sekcje typu chart", () => {
+  const newChartNodes = [
+    {
+      id: "sc",
+      type: "scatter_chart",
+      label: "Punktowy",
+      data: { request: { file_id: "dane.csv", chart_type: "scatter", x_col: "a", y_col: "b" } },
+    },
+    {
+      id: "pie",
+      type: "pie_chart",
+      label: "Kołowy",
+      data: { request: { file_id: "dane.csv", chart_type: "pie", x_col: "region", y_col: "b" } },
+    },
+    {
+      id: "hm",
+      type: "heatmap_chart",
+      label: "Mapa ciepła",
+      data: { request: { file_id: "dane.csv", chart_type: "heatmap", x_col: "region", y_col: "a" } },
+    },
+    {
+      id: "box",
+      type: "box_chart",
+      label: "Pudełkowy",
+      data: { request: { file_id: "dane.csv", chart_type: "box", x_col: "region", y_col: "b" } },
+    },
+  ];
+
+  for (const n of newChartNodes) {
+    assert.equal(sectionStatus(n), SECTION_STATUS.READY);
+    assert.equal(aiDescriptionRequest(n).section.type, "chart");
+  }
+
+  const items = newChartNodes.map((n) => nodeItem(n.id));
+  const req = buildReportRequest("Wszystkie wykresy", items, newChartNodes);
+  assert.equal(req.sections.length, 4);
+  assert.deepEqual(
+    req.sections.map((s) => [s.type, s.request.chart_type]),
+    [
+      ["chart", "scatter"],
+      ["chart", "pie"],
+      ["chart", "heatmap"],
+      ["chart", "box"],
+    ],
+  );
+});

@@ -71,21 +71,37 @@ def _apply_theme(fig, ax, theme: str) -> tuple[str, str]:
     return "#0f172a", "#e2e8f0"
 
 
-def _bar_colors(palette: str | None, color: str, count: int):
+def _resolve_palette_colors(palette: str | None, fallback_color: str, count: int) -> list:
+    """Zwraca listę `count` kolorów dla wybranej palety (własnej lub Matplotlib cmap)."""
+    num_items = max(1, count)
     if not palette or palette == "custom":
-        return color
+        base = PALETTE_COLORS["custom"]
+        return [base[i % len(base)] for i in range(num_items)]
     if palette in PALETTE_COLORS:
         cols = PALETTE_COLORS[palette]
-        return [cols[i % len(cols)] for i in range(max(1, count))]
+        return [cols[i % len(cols)] for i in range(num_items)]
     try:
         cmap = plt.get_cmap(palette)
-        num_items = max(1, count)
+        if getattr(cmap, "N", 256) <= 20:
+            return [cmap(i % cmap.N) for i in range(num_items)]
         return [
             cmap(i / max(1, num_items - 1)) if num_items > 1 else cmap(0.5)
             for i in range(num_items)
         ]
     except Exception:
+        return [fallback_color for _ in range(num_items)]
+
+
+def _is_all_numeric(values: list) -> bool:
+    return bool(values) and all(
+        isinstance(v, (int, float)) and not isinstance(v, bool) for v in values
+    )
+
+
+def _bar_colors(palette: str | None, color: str, count: int):
+    if not palette or palette == "custom":
         return color
+    return _resolve_palette_colors(palette, color, count)
 
 
 def render_bar_png(
@@ -289,7 +305,8 @@ def render_unified_chart_png(chart_payload: dict, req: ChartRenderRequest) -> st
         else (req.y_col if chart_type in ("scatter", "box") else f"{agg_name} ({req.y_col})")
     )
     y_label = _label_or_default(req.y_label, default_y_label)
-    palette_cols = PALETTE_COLORS.get(req.palette, PALETTE_COLORS["custom"])
+    series_count = len(series) if series else max(len(cats), 6)
+    palette_cols = _resolve_palette_colors(req.palette, req.color, series_count)
 
     fig, ax = plt.subplots(figsize=(8.2, 5.0), dpi=120)
     try:
@@ -325,22 +342,78 @@ def render_unified_chart_png(chart_payload: dict, req: ChartRenderRequest) -> st
 
         elif chart_type == "line":
             if series:
-                for idx, s in enumerate(series):
-                    col = palette_cols[idx % len(palette_cols)]
-                    sx = [str(v) for v in s["x"]]
-                    few = len(sx) <= 40
-                    ax.plot(
-                        sx,
-                        s["y"],
-                        marker="o" if few else "",
-                        markersize=4 if few else 0,
-                        linewidth=2.2,
-                        color=col,
-                        label=s["name"],
-                    )
+                all_numeric = all(_is_all_numeric(s["x"]) for s in series if s["x"])
+                if all_numeric:
+                    for idx, s in enumerate(series):
+                        col = palette_cols[idx % len(palette_cols)]
+                        pairs = [
+                            (float(xv), float(yv)) for xv, yv in zip(s["x"], s["y"], strict=False)
+                        ]
+                        if req.sort_order in ("none", "alpha"):
+                            pairs.sort(key=lambda p: p[0])
+                        sx = [p[0] for p in pairs]
+                        sy = [p[1] for p in pairs]
+                        few = len(sx) <= 40
+                        ax.plot(
+                            sx,
+                            sy,
+                            marker="o" if few else "",
+                            markersize=4 if few else 0,
+                            linewidth=2.2,
+                            color=col,
+                            label=s["name"],
+                        )
+                    _format_value_axis(ax.xaxis)
+                else:
+                    all_x: list[str] = []
+                    seen_x: set[str] = set()
+                    for cx in cats:
+                        sc = str(cx)
+                        if sc not in seen_x:
+                            seen_x.add(sc)
+                            all_x.append(sc)
+                    for s in series:
+                        for cx in s["x"]:
+                            sc = str(cx)
+                            if sc not in seen_x:
+                                seen_x.add(sc)
+                                all_x.append(sc)
+                    if req.sort_order in ("none", "alpha"):
+                        all_x.sort()
+                    x_index = {label: i for i, label in enumerate(all_x)}
+                    for idx, s in enumerate(series):
+                        col = palette_cols[idx % len(palette_cols)]
+                        pts = sorted(
+                            (
+                                (x_index[str(xv)], float(yv))
+                                for xv, yv in zip(s["x"], s["y"], strict=False)
+                                if str(xv) in x_index
+                            ),
+                            key=lambda p: p[0],
+                        )
+                        sx = [p[0] for p in pts]
+                        sy = [p[1] for p in pts]
+                        few = len(sx) <= 40
+                        ax.plot(
+                            sx,
+                            sy,
+                            marker="o" if few else "",
+                            markersize=4 if few else 0,
+                            linewidth=2.2,
+                            color=col,
+                            label=s["name"],
+                        )
+                    ax.set_xticks(range(len(all_x)))
+                    ax.set_xticklabels(all_x)
+                    if len(all_x) > MAX_LINE_X_LABELS:
+                        ax.xaxis.set_major_locator(MaxNLocator(MAX_LINE_X_LABELS))
                 ax.legend(framealpha=0.85, fontsize=8)
             else:
-                sx = [str(v) for v in cats]
+                line_color = (
+                    palette_cols[0] if (req.palette and req.palette != "custom") else req.color
+                )
+                is_num_x = _is_all_numeric(cats)
+                sx = [float(v) for v in cats] if is_num_x else [str(v) for v in cats]
                 few = len(sx) <= 50
                 ax.plot(
                     sx,
@@ -348,7 +421,7 @@ def render_unified_chart_png(chart_payload: dict, req: ChartRenderRequest) -> st
                     marker="o" if few else "",
                     markersize=5 if few else 0,
                     linewidth=2.4,
-                    color=req.color,
+                    color=line_color,
                 )
                 if req.show_values and len(sx) <= 20:
                     for cx, cy in zip(sx, vals, strict=False):
@@ -361,11 +434,15 @@ def render_unified_chart_png(chart_payload: dict, req: ChartRenderRequest) -> st
                             fontsize=7.5,
                             color=text_color,
                         )
+                if is_num_x:
+                    if all(float(v).is_integer() for v in sx) and len(sx) <= 15:
+                        ax.xaxis.set_major_locator(MaxNLocator(integer=True))
+                    _format_value_axis(ax.xaxis)
+                elif len(cats) > MAX_LINE_X_LABELS:
+                    ax.xaxis.set_major_locator(MaxNLocator(MAX_LINE_X_LABELS))
             ax.set_xlabel(x_label, color=text_color, fontsize=10, fontweight="600")
             ax.set_ylabel(y_label, color=text_color, fontsize=10, fontweight="600")
             ax.tick_params(axis="x", rotation=req.rotation)
-            if len(cats) > MAX_LINE_X_LABELS:
-                ax.xaxis.set_major_locator(MaxNLocator(MAX_LINE_X_LABELS))
             _format_value_axis(ax.yaxis)
             if req.show_grid:
                 ax.grid(True, linestyle="--", alpha=0.6, color=grid_color)
@@ -436,11 +513,14 @@ def render_unified_chart_png(chart_payload: dict, req: ChartRenderRequest) -> st
             hx = heatmap["x"]
             hy = heatmap["y"]
             hz = np.asarray(heatmap["z"], dtype=np.float64)
-            cmap_name = (
-                "RdBu_r"
-                if req.palette == "coolwarm"
-                else ("plasma" if req.palette == "vibrant" else "YlGnBu")
-            )
+            cmap_map = {
+                "coolwarm": "RdBu_r",
+                "plasma": "plasma",
+                "vibrant": "plasma",
+                "viridis": "viridis",
+                "magma": "magma",
+            }
+            cmap_name = cmap_map.get(req.palette or "", "YlGnBu")
             im = ax.imshow(hz, aspect="auto", cmap=cmap_name, origin="lower")
             ax.set_xticks(np.arange(len(hx)))
             ax.set_xticklabels(hx, rotation=req.rotation)
@@ -473,8 +553,13 @@ def render_unified_chart_png(chart_payload: dict, req: ChartRenderRequest) -> st
         elif chart_type == "box":
             is_horiz = req.orientation == "horizontal"
             grouped_buckets: dict[str, list[float]] = {}
-            for cx, cy in zip(cats, vals, strict=False):
-                grouped_buckets.setdefault(str(cx), []).append(float(cy))
+            if series:
+                for s in series:
+                    for cx, cy in zip(s["x"], s["y"], strict=False):
+                        grouped_buckets.setdefault(f"{cx} ({s['name']})", []).append(float(cy))
+            else:
+                for cx, cy in zip(cats, vals, strict=False):
+                    grouped_buckets.setdefault(str(cx), []).append(float(cy))
 
             box_labels = list(grouped_buckets.keys())[:20]
             box_data = [grouped_buckets[k] for k in box_labels]
@@ -488,9 +573,10 @@ def render_unified_chart_png(chart_payload: dict, req: ChartRenderRequest) -> st
                 tick_labels=box_labels,
                 showmeans=req.show_values,
             )
+            box_palette = _resolve_palette_colors(req.palette, req.color, len(box_data))
             fill_cols = (
-                [palette_cols[i % len(palette_cols)] for i in range(len(box_data))]
-                if req.palette != "custom"
+                box_palette
+                if (req.palette and req.palette != "custom") or series
                 else [req.color for _ in box_data]
             )
             for patch, fc in zip(bp["boxes"], fill_cols, strict=False):

@@ -11,7 +11,7 @@ from app.schemas.analysis import (
     OutliersRequest,
     TTestRequest,
 )
-from app.schemas.charts import BarChartRequest, LineChartRequest
+from app.schemas.charts import BarChartRequest, ChartRenderRequest, LineChartRequest
 
 ReportTitle = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200)]
 SectionHeading = Annotated[str, StringConstraints(strip_whitespace=True, max_length=200)]
@@ -60,6 +60,11 @@ class LineChartSection(ResultSection):
     request: LineChartRequest
 
 
+class ChartSection(ResultSection):
+    type: Literal["chart"]
+    request: ChartRenderRequest
+
+
 class DescriptiveSection(ResultSection):
     type: Literal["descriptive"]
     request: DescriptiveStatsRequest
@@ -99,6 +104,7 @@ ReportSection = Annotated[
     TextSection
     | BarChartSection
     | LineChartSection
+    | ChartSection
     | DescriptiveSection
     | RegressionSection
     | CorrelationSection
@@ -113,6 +119,7 @@ ReportSection = Annotated[
 ResultReportSection = Annotated[
     BarChartSection
     | LineChartSection
+    | ChartSection
     | DescriptiveSection
     | RegressionSection
     | CorrelationSection

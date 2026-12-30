@@ -179,6 +179,68 @@ def test_chart_sections_render_images(loaded):
     assert len(bar["image"]) > 100 and len(line["image"]) > 100
 
 
+def test_unified_chart_sections_render_all_new_pipeline_charts(loaded):
+    sections = [
+        {
+            "type": "chart",
+            "request": {
+                "file_id": "sprzedaz.csv",
+                "chart_type": "scatter",
+                "x_col": "ilosc",
+                "y_col": "sprzedaz",
+            },
+        },
+        {
+            "type": "chart",
+            "request": {
+                "file_id": "sprzedaz.csv",
+                "chart_type": "pie",
+                "x_col": "region",
+                "y_col": "sprzedaz",
+            },
+        },
+        {
+            "type": "chart",
+            "request": {
+                "file_id": "sprzedaz.csv",
+                "chart_type": "heatmap",
+                "x_col": "region",
+                "y_col": "produkt",
+            },
+        },
+        {
+            "type": "chart",
+            "request": {
+                "file_id": "sprzedaz.csv",
+                "chart_type": "box",
+                "x_col": "region",
+                "y_col": "sprzedaz",
+            },
+        },
+        {
+            "type": "line_chart",
+            "request": {
+                "file_id": "sprzedaz.csv",
+                "x_col": "region",
+                "y_col": "sprzedaz",
+                "group_col": "produkt",
+                "aggregation": "mean",
+                "theme": "dark",
+            },
+        },
+    ]
+
+    built = build_report(_report(sections=sections), loaded)["sections"]
+
+    assert [s["kind"] for s in built] == ["chart", "chart", "chart", "chart", "chart"]
+    assert built[0]["heading"] == "Wykres punktowy: sprzedaz wg ilosc"
+    assert built[1]["heading"] == "Wykres kołowy: Suma sprzedaz wg region"
+    assert built[2]["heading"] == "Mapa ciepła: Suma produkt wg region"
+    assert built[3]["heading"] == "Wykres pudełkowy: sprzedaz wg region"
+    assert built[4]["heading"] == "Wykres liniowy: sprzedaz wg region (produkt)"
+    assert all(len(s["image"]) > 100 for s in built)
+
+
 def test_descriptive_section(loaded):
     sections = [{"type": "descriptive", "request": {"file_id": "sprzedaz.csv"}}]
 
