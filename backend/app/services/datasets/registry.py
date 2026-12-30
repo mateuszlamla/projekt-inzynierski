@@ -76,6 +76,48 @@ class DatasetRegistry:
         self.rebuild_dependents(target.file_id)
         return target
 
+    def transform_keeping(
+        self,
+        operation: dict,
+        source_ids: list[str],
+        target_id: str | None,
+        keep_ids: set[str],
+        canvas_ids: list[str],
+    ) -> tuple[DatasetManager, dict[str, str]]:
+        """
+        Jak transform, ale nie nadpisuje zbiorów, na których opierają się zapisane
+        potoki (keep_ids). Zamiast tego tworzy nowy zbiór i kopie zależnych od niego
+        zbiorów z planszy (canvas_ids). Zwraca też zamiany {stary file_id: nowy}.
+        """
+        kept = target_id in self._managers and any(
+            self._depends_on(keep_id, target_id) for keep_id in keep_ids
+        )
+        if not kept:
+            return self.transform(operation, source_ids, target_id), {}
+        if any(self._depends_on(source_id, target_id) for source_id in source_ids):
+            raise InvalidRequestError("Zbiór nie może zależeć od samego siebie.")
+
+        target = self.transform(operation, source_ids)
+        replaced = {target_id: target.file_id}
+        # Od najpłytszych, żeby każdy zbiór dostał już podmienione źródła
+        for child_id in sorted(set(canvas_ids) & set(self._managers), key=self._depth):
+            recipe = self._managers[child_id].recipe
+            if child_id in replaced or not recipe or not replaced.keys() & set(recipe["sources"]):
+                continue
+            try:
+                sources = [replaced.get(s, s) for s in recipe["sources"]]
+                replaced[child_id] = self.transform(recipe["operation"], sources).file_id
+            except AppError:
+                # Kopii nie da się policzyć: węzeł poprosi o ponowne „Zastosuj”
+                logger.warning("Nie skopiowano zbioru %s", child_id, exc_info=True)
+        return target, replaced
+
+    def _depth(self, file_id: str) -> int:
+        manager = self._managers.get(file_id)
+        if manager is None or not manager.recipe:
+            return 0
+        return 1 + max(self._depth(s) for s in manager.recipe["sources"])
+
     def _compute(self, target: DatasetManager, operation: dict, sources: list[DatasetManager]):
         frames = [source.get_lazy_frame() for source in sources]
         result, operation = transforms.build(operation, frames)

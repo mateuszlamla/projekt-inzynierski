@@ -5,10 +5,16 @@ import { apiClient } from "./client";
  */
 export const pipelineApi = {
   // targetId: przelicz istniejący zbiór węzła zamiast tworzyć nowy
-  transform: async (type, params, sourceIds, targetId = null) => {
+  // canvasIds: zbiory z planszy, które serwer skopiuje razem z targetId, jeśli nie wolno go nadpisać
+  transform: async (type, params, sourceIds, targetId = null, canvasIds = []) => {
     const res = await apiClient.post(
       "/data/pipeline/transform",
-      { operation: { type, params }, source_ids: sourceIds, target_id: targetId },
+      {
+        operation: { type, params },
+        source_ids: sourceIds,
+        target_id: targetId,
+        canvas_ids: canvasIds,
+      },
       // Duże zbiory przetwarzają się dłużej niż domyślne 30 s
       { timeout: 0 }
     );

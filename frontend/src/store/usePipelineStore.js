@@ -1,11 +1,49 @@
 import { create } from "zustand";
+import { keepDraft, readDraft } from "../utils/pipelineDraft";
 
 export const MIN_ZOOM = 0.25;
 export const MAX_ZOOM = 2;
 
-export const usePipelineStore = create((set) => ({
+const EMPTY = {
   nodes: [],
   edges: [],
+  pan: { x: 0, y: 0 },
+  zoom: 1,
+  // Zapisany potok otwarty na planszy (null: jeszcze niezapisany)
+  savedId: null,
+  savedName: null,
+  // Czy węzły lub połączenia zmieniły się od ostatniego zapisu
+  dirty: false,
+};
+
+export const usePipelineStore = create((set) => ({
+  ...EMPTY,
+  // Rośnie przy podmianie całej planszy, która nie jest zmianą użytkownika
+  generation: 0,
+  ...readDraft(),
+
+  loadPipeline: ({ id, name, graph }) =>
+    set(({ generation }) => ({
+      ...EMPTY,
+      nodes: graph.nodes,
+      edges: graph.edges,
+      pan: graph.view?.pan ?? EMPTY.pan,
+      zoom: graph.view?.zoom ?? EMPTY.zoom,
+      savedId: id,
+      savedName: name,
+      generation: generation + 1,
+    })),
+
+  // sent: stan wysłany na serwer; zmiany zrobione w czasie zapisu zostają niezapisane
+  markSaved: ({ id, name }, sent) =>
+    set((state) => ({
+      savedId: id,
+      savedName: name,
+      dirty: state.nodes !== sent.nodes || state.edges !== sent.edges,
+    })),
+
+  forgetSaved: (id) =>
+    set((state) => (state.savedId === id ? { savedId: null, savedName: null, dirty: true } : {})),
 
   setNodes: (updater) =>
     set((state) => ({
@@ -28,12 +66,10 @@ export const usePipelineStore = create((set) => ({
     })),
 
   // Przesunięcie widoku planszy; w store, żeby przetrwało zmianę zakładki
-  pan: { x: 0, y: 0 },
   panBy: (dx, dy) =>
     set((state) => ({ pan: { x: state.pan.x + dx, y: state.pan.y + dy } })),
   setPan: (pan) => set({ pan }),
 
-  zoom: 1,
   // Skaluje planszę tak, by punkt center (piksele od rogu widoku) został w miejscu
   zoomBy: (step, center) =>
     set(({ zoom, pan }) => {
@@ -106,5 +142,14 @@ export const usePipelineStore = create((set) => ({
       edges: state.edges.filter((e) => e.id !== edgeId),
     })),
 
-  clearPipeline: () => set({ nodes: [], edges: [], pan: { x: 0, y: 0 }, zoom: 1 }),
+  clearPipeline: () => set(({ generation }) => ({ ...EMPTY, generation: generation + 1 })),
 }));
+
+usePipelineStore.subscribe((state, previous) => {
+  const edited = state.nodes !== previous.nodes || state.edges !== previous.edges;
+  if (edited && !state.dirty && state.generation === previous.generation) {
+    usePipelineStore.setState({ dirty: true });
+  }
+});
+
+keepDraft(usePipelineStore);

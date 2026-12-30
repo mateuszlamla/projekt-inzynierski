@@ -5,6 +5,7 @@ import { findInputNodes, isOutdated } from "../../../hooks/useUpstreamDataset";
 import { rowsLabel } from "../../../utils/rowsLabel";
 import { useDatasetStore } from "../../../store/useDatasetStore";
 import { usePipelineStore } from "../../../store/usePipelineStore";
+import { applyReplaced } from "../../../utils/pipelineGraph";
 import { DataTable } from "../../common/DataTable";
 import { ColumnPicker } from "./ColumnPicker";
 
@@ -164,7 +165,15 @@ export function TransformSettings({ node, nodes, connections, updateNodeData }) 
     setCode(null);
     try {
       const [type, operationParams] = toOperation(node.type, params);
-      const result = await pipelineApi.transform(type, operationParams, inputIds, node.data?.fileId);
+      const canvasIds = nodes.map((n) => n.data?.fileId).filter(Boolean);
+      const result = await pipelineApi.transform(
+        type,
+        operationParams,
+        inputIds,
+        node.data?.fileId,
+        canvasIds,
+      );
+      usePipelineStore.getState().setNodes((current) => applyReplaced(current, result.replaced));
       updateNodeData(node.id, {
         fileId: result.file_id,
         params,

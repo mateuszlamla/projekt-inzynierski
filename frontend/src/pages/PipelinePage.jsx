@@ -1,12 +1,15 @@
 import { useState, useRef, useEffect } from "react";
+import { datasetApi } from "../api/datasets";
 import { ConnectionLines } from "../components/pipeline/ConnectionLines";
 import { Icons } from "../components/pipeline/icons";
 import { NodePalette } from "../components/pipeline/NodePalette";
 import { NodeSettingsModal } from "../components/pipeline/NodeSettingsModal";
 import { NODE_WIDTH } from "../components/pipeline/nodeRegistry";
 import { PipelineNode } from "../components/pipeline/PipelineNode";
+import { PipelineToolbar } from "../components/pipeline/PipelineToolbar";
 import { dropOutdatedResults, isOutdated } from "../hooks/useUpstreamDataset";
 import { MAX_ZOOM, MIN_ZOOM, usePipelineStore } from "../store/usePipelineStore";
+import { refreshNodes } from "../utils/pipelineGraph";
 
 const ZOOM_STEP = 0.25;
 
@@ -25,7 +28,6 @@ export default function PipelinePage() {
     setPan,
     zoom,
     zoomBy,
-    clearPipeline,
   } = usePipelineStore();
 
   const [draggingNode, setDraggingNode] = useState(null);
@@ -78,11 +80,18 @@ export default function PipelinePage() {
     });
   };
 
-  const handleClear = () => {
-    if (window.confirm("Usunąć wszystkie węzły i połączenia? Tej operacji nie można cofnąć.")) {
-      clearPipeline();
-    }
-  };
+  // Szkic przywrócony po odświeżeniu może wskazywać na dane, których serwer już nie ma
+  useEffect(() => {
+    datasetApi
+      .listDatasets()
+      .then(({ datasets }) => {
+        const { nodes: current, setNodes } = usePipelineStore.getState();
+        const next = refreshNodes(current, datasets);
+        if (next !== current) setNodes(next);
+      })
+      // Bez serwera szkic zostaje bez zmian; błąd zapisał już klient HTTP
+      .catch(() => {});
+  }, []);
 
   // Po zmianie pliku lub połączeń stare wykresy i analizy nie mogą trafić do raportu
   useEffect(() => {
@@ -200,100 +209,94 @@ export default function PipelinePage() {
       <NodePalette nodesCount={nodes.length} edgesCount={edges.length} />
 
       {/* OBSZAR ROBOCZY (CANVAS) */}
-      <div
-        ref={canvasRef}
-        onDragOver={handleCanvasDragOver}
-        onDrop={handleCanvasDrop}
-        onMouseDown={handleCanvasMouseDown}
-        onWheel={handleWheel}
-        className={`flex-1 h-full relative overflow-hidden bg-slate-50 ${
-          panning ? "cursor-grabbing" : "cursor-grab"
-        }`}
-        style={{
-          backgroundImage: "radial-gradient(var(--color-canvas-dot) 1.2px, transparent 1.2px)",
-          backgroundSize: `${24 * zoom}px ${24 * zoom}px`,
-          backgroundPosition: `${pan.x}px ${pan.y}px`,
-        }}
-      >
-        {nodes.length === 0 && (
-          <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
-            <div className="text-center p-8 border-2 border-dashed border-slate-300 rounded-2xl max-w-md bg-white/60 backdrop-blur-xs">
-              <div className="w-12 h-12 bg-brand-100 text-brand-600 rounded-full flex items-center justify-center mx-auto mb-3">
-                <Icons.Combine />
-              </div>
-              <h3 className="font-bold text-slate-700 text-base">
-                Pusty potok przetwarzania
-              </h3>
-              <p className="text-xs text-slate-500 mt-1">
-                Przeciągnij węzeł z lewego panelu (np.{" "}
-                <strong>Import CSV</strong>), a następnie połącz go z{" "}
-                <strong>Wykres słupkowy</strong>.
-              </p>
-            </div>
-          </div>
-        )}
-
+      <div className="relative flex-1 h-full min-w-0">
+        <PipelineToolbar />
         <div
-          ref={worldRef}
-          className="absolute inset-0 origin-top-left"
-          style={{ transform: `translate(${pan.x}px, ${pan.y}px) scale(${zoom})` }}
+          ref={canvasRef}
+          onDragOver={handleCanvasDragOver}
+          onDrop={handleCanvasDrop}
+          onMouseDown={handleCanvasMouseDown}
+          onWheel={handleWheel}
+          className={`h-full w-full relative overflow-hidden bg-slate-50 ${
+            panning ? "cursor-grabbing" : "cursor-grab"
+          }`}
+          style={{
+            backgroundImage: "radial-gradient(var(--color-canvas-dot) 1.2px, transparent 1.2px)",
+            backgroundSize: `${24 * zoom}px ${24 * zoom}px`,
+            backgroundPosition: `${pan.x}px ${pan.y}px`,
+          }}
         >
-          <ConnectionLines
-            nodes={nodes}
-            edges={edges}
-            connecting={connecting}
-            mousePos={mousePos}
-            onEdgeClick={(edgeId) => deleteEdge(edgeId)}
-          />
-
-          {nodes.map((node) => (
-            <PipelineNode
-              key={node.id}
-              node={node}
-              outdated={isOutdated(node, nodes, edges)}
-              isActive={activeModalNode === node.id}
-              onHeaderMouseDown={handleNodeMouseDown}
-              onDoubleClick={handleDoubleClick}
-              onPortMouseDown={startConnection}
-              onPortMouseUp={finishConnection}
-            />
-          ))}
-        </div>
-
-        {nodes.length > 0 && (
-          <button
-            onClick={handleClear}
-            className="absolute top-3 right-3 z-20 text-xs text-rose-600 bg-white border border-slate-300 rounded-lg px-3 py-1.5 shadow hover:bg-slate-100 cursor-pointer"
-          >
-            Wyczyść potok
-          </button>
-        )}
-
-        <div className="absolute bottom-3 right-3 z-20 flex items-end gap-2">
-          {(pan.x !== 0 || pan.y !== 0) && (
-            <button
-              onClick={showAllNodes}
-              className="text-xs bg-white border border-slate-300 rounded-lg px-3 py-1.5 shadow hover:bg-slate-100 cursor-pointer"
-            >
-              Pokaż węzły
-            </button>
+          {nodes.length === 0 && (
+            <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
+              <div className="text-center p-8 border-2 border-dashed border-slate-300 rounded-2xl max-w-md bg-white/60 backdrop-blur-xs">
+                <div className="w-12 h-12 bg-brand-100 text-brand-600 rounded-full flex items-center justify-center mx-auto mb-3">
+                  <Icons.Combine />
+                </div>
+                <h3 className="font-bold text-slate-700 text-base">
+                  Pusty potok przetwarzania
+                </h3>
+                <p className="text-xs text-slate-500 mt-1">
+                  Przeciągnij węzeł z lewego panelu (np.{" "}
+                  <strong>Import CSV</strong>), a następnie połącz go z{" "}
+                  <strong>Wykres słupkowy</strong>.
+                </p>
+              </div>
+            </div>
           )}
-          <div className="flex flex-col bg-white border border-slate-300 rounded-lg shadow overflow-hidden divide-y divide-slate-300">
-            {[
-              { label: "Powiększ", Icon: Icons.Plus, step: ZOOM_STEP, disabled: zoom >= MAX_ZOOM },
-              { label: "Pomniejsz", Icon: Icons.Minus, step: -ZOOM_STEP, disabled: zoom <= MIN_ZOOM },
-            ].map(({ label, Icon, step, disabled }) => (
-              <button
-                key={label}
-                onClick={() => zoomFromCenter(step)}
-                disabled={disabled}
-                title={label}
-                aria-label={label}
-                className="p-2 hover:bg-slate-100 cursor-pointer disabled:opacity-40 disabled:cursor-default"
-              >
-                <Icon />
-              </button>
+
+          <div
+            ref={worldRef}
+            className="absolute inset-0 origin-top-left"
+            style={{ transform: `translate(${pan.x}px, ${pan.y}px) scale(${zoom})` }}
+          >
+            <ConnectionLines
+              nodes={nodes}
+              edges={edges}
+              connecting={connecting}
+              mousePos={mousePos}
+              onEdgeClick={(edgeId) => deleteEdge(edgeId)}
+            />
+
+            {nodes.map((node) => (
+              <PipelineNode
+                key={node.id}
+                node={node}
+                outdated={isOutdated(node, nodes, edges)}
+                isActive={activeModalNode === node.id}
+                onHeaderMouseDown={handleNodeMouseDown}
+                onDoubleClick={handleDoubleClick}
+                onPortMouseDown={startConnection}
+                onPortMouseUp={finishConnection}
+              />
             ))}
+          </div>
+
+          <div className="absolute bottom-3 right-3 z-20 flex items-end gap-2">
+            {(pan.x !== 0 || pan.y !== 0) && (
+              <button
+                onClick={showAllNodes}
+                className="text-xs bg-white border border-slate-300 rounded-lg px-3 py-1.5 shadow hover:bg-slate-100 cursor-pointer"
+              >
+                Pokaż węzły
+              </button>
+            )}
+            <div className="flex flex-col bg-white border border-slate-300 rounded-lg shadow overflow-hidden divide-y divide-slate-300">
+              {[
+                { label: "Powiększ", Icon: Icons.Plus, step: ZOOM_STEP, disabled: zoom >= MAX_ZOOM },
+                { label: "Pomniejsz", Icon: Icons.Minus, step: -ZOOM_STEP, disabled: zoom <= MIN_ZOOM },
+              ].map(({ label, Icon, step, disabled }) => (
+                <button
+                  key={label}
+                  onClick={() => zoomFromCenter(step)}
+                  disabled={disabled}
+                  title={label}
+                  aria-label={label}
+                  className="p-2 hover:bg-slate-100 cursor-pointer disabled:opacity-40 disabled:cursor-default"
+                >
+                  <Icon />
+                </button>
+              ))}
+            </div>
           </div>
         </div>
       </div>

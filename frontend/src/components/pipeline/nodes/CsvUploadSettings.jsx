@@ -29,6 +29,7 @@ export function CsvUploadSettings({ node, updateNodeData }) {
         rowsCount: data.rows_count,
         status: `Załadowano: ${rowsLabel(data.rows_count)}`,
         warnings: data.warnings,
+        error: null,
       });
 
       // Aktualizacja globalnego store'a dostępnego w całej aplikacji

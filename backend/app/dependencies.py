@@ -8,6 +8,7 @@ from app.services.ai.llm_describer import LlmDescriber
 from app.services.brand.store import BrandStore
 from app.services.dashboards.store import DashboardStore
 from app.services.datasets.registry import DatasetRegistry
+from app.services.pipelines.store import PipelineStore
 
 
 @lru_cache(maxsize=1)
@@ -52,3 +53,12 @@ def get_brand_store() -> BrandStore:
     W testach podmieniany przez app.dependency_overrides.
     """
     return BrandStore(get_settings().sqlite_db_path)
+
+
+@lru_cache(maxsize=1)
+def get_pipeline_store() -> PipelineStore:
+    """
+    Wspólny magazyn SQLite z zapisanymi potokami.
+    W testach podmieniany przez app.dependency_overrides.
+    """
+    return PipelineStore(get_settings().sqlite_db_path)

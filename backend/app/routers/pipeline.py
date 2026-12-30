@@ -1,9 +1,10 @@
 from fastapi import APIRouter, Depends
 
 from app.config import Settings, get_settings
-from app.dependencies import get_registry
+from app.dependencies import get_pipeline_store, get_registry
 from app.schemas.datasets import AddStepRequest, TransformRequest, UpdateStepRequest
 from app.services.datasets.registry import DatasetRegistry
+from app.services.pipelines.store import PipelineStore
 
 router = APIRouter(prefix="/data/pipeline", tags=["pipeline"])
 
@@ -59,9 +60,19 @@ def delete_pipeline_step(
 
 
 @router.post("/transform")
-def transform(req: TransformRequest, registry: DatasetRegistry = Depends(get_registry)):
-    manager = registry.transform(req.operation.model_dump(), req.source_ids, req.target_id)
-    return manager.summary()
+def transform(
+    req: TransformRequest,
+    registry: DatasetRegistry = Depends(get_registry),
+    store: PipelineStore = Depends(get_pipeline_store),
+):
+    manager, replaced = registry.transform_keeping(
+        req.operation.model_dump(),
+        req.source_ids,
+        req.target_id,
+        keep_ids=store.referenced_file_ids(),
+        canvas_ids=req.canvas_ids,
+    )
+    return {**manager.summary(), "replaced": replaced}
 
 
 @router.get("/code")
