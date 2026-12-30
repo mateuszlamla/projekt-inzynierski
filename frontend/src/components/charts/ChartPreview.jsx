@@ -63,7 +63,8 @@ export function ChartPreview({
           )}
           {meta?.downsampling?.downsampled && (
             <span className="text-[11px] bg-blue-500/15 text-blue-600 border border-blue-500/30 px-2.5 py-1 rounded-md font-semibold">
-              LTTB: {meta.downsampling.original_points.toLocaleString()} →{" "}
+              {meta.downsampling.algorithm === "uniform_hash" ? "Próbkowanie" : "LTTB"}:{" "}
+              {meta.downsampling.original_points.toLocaleString()} →{" "}
               {meta.downsampling.points_count.toLocaleString()} pkt
             </span>
           )}
