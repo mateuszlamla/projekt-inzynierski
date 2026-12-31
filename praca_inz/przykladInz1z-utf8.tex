@@ -5,6 +5,7 @@
 \usepackage{graphicx}
 \usepackage{listings}
 \usepackage{xcolor}
+\usepackage{hyperref}
 \lstset{
   captionpos=b,                  % podpis pod kodem
   frame=single,
@@ -18,6 +19,7 @@
   commentstyle=\color{gray},          % komentarze
 }
 \usepackage{float}
+\newcommand{\zrodlo}[1]{\par\smallskip{\small Źródło: #1\par}}
 \renewcommand{\lstlistingname}{Listing}
 \renewcommand{\lstlistlistingname}{Spis listingów}
 %\drukJednostronny
@@ -90,11 +92,100 @@ Słowa kluczowe po angielsku
 % Tu treść wstępu
 
 \section{Wprowadzenie}
+Na rynku można znaleźć wiele rozwiązań, dzięki którym użytkownik jest w stanie przetworzyć, zwizualizować oraz przeanalizować swoje zbiory danych. Część z nich dodatkowo posiada opcję tworzenia raportów, za pomocą których łatwiej przedstawić uzyskane wyniki. Takie programy sprawiają, że użytkownik nie musi tworzyć własnych skryptów w językach programowania takich jak Python czy R, aby przeprowadzić analizę danych. W tym rozdziale przedstawione zostaną trzy wybrane rozwiązania wraz z ich mocnymi i słabszymi aspektami.
 \subsection{Istniejące podobne rozwiązania}
+
+% ===== ORANGE =====
 \subsubsection{Orange Data Mining}
+\textbf{Orange} to oprogramowanie na bazie licencji GNU GPL, które w głównej mierze służy wizualizacji, eksploracji oraz analizie danych, jak również uczeniu maszynowemu. Użytkownik ma możliwość skonstruowania własnego przepływu pracy poprzez łączenie komponentów graficznych. Taki komponent nazywany jest widgetem, a każdy z nich posiada określoną funkcjonalność, między innymi wstępne przetwarzanie danych, wizualizację czy też modelowanie predykcyjne. Dane przekazywane są między połączonymi widgetami, co umożliwia interaktywne tworzenie przepływu pracy. Dodatkowo oprogramowanie udostępnia interfejs Python do rozszerzania swoich komponentów.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.75\textwidth]{media/orange_ss.png}
+\caption{Przykładowy przepływ pracy oraz mapa ciepła w aplikacji Orange}
+\label{rys:orangess}
+\zrodlo{https://orangedatamining.com/screenshots}
+\end{figure}
+
+\noindent\textbf{Zalety:}
+\begin{itemize}
+    \item \textbf{Interfejs typu ,,Drag \& Drop''} - prosty w obsłudze interfejs graficzny, który umożliwia tworzenie potoku danych poprzez przeciąganie na planszę odpowiednich komponentów. Każdy z nich posiada swoją funkcjonalność, a łączenia między nimi ułatwiają graficzną interpretację przepływu. Dodatkowo, jeśli użytkownik preferuje pracę bez przeciągania komponentów, może korzystać z dostępnych widgetów w formie listy wywoływanej prawym przyciskiem myszy na planszę.
+    \item \textbf{Licencja Open Source} - oprogramowanie dostępne jest na licencji GNU GPL, co pozwala na jego darmowe użytkowanie oraz modyfikację. Każdy użytkownik może dzięki temu przetestować aplikację bez konieczności zakupu licencji oraz tworzyć własne komponenty, które mogą zostać udostępnione dla społeczności.
+    \item \textbf{Możliwość pracy z tradycyjnym kodowaniem w języku Python} - jako jeden z widgetów dostępnych w ramach aplikacji, użytkownik posiada opcję uruchamiania własnego skryptu w języku Python, który może być wykorzystany między innymi do przetwarzania danych czy wizualizacji. Istnieje również możliwość tworzenia własnych widgetów w tym języku skryptowym.
+    \item \textbf{Zapis i wczytywanie przepływu pracy} - aplikacja umożliwia zapis stworzonego przez użytkownika potoku danych, który później może zostać wczytany i modyfikowany. Taka funkcjonalność zapobiega konieczności tworzenia całego przepływu od początku, jeśli użytkownik potrzebuje jedynie wprowadzić kilka poprawek.
+\end{itemize}
+
+\noindent\textbf{Wady:}
+\begin{itemize}
+    \item \textbf{Problemy z wydajnością przy większych zbiorach danych} - jednym z często wyróżnianych problemów aplikacji Orange jest jej wydajność przy większych zbiorach danych. W przypadku, gdy użytkownik próbuje wczytać plik zawierający bardzo dużą liczbę rekordów, aplikacja może drastycznie spowolnić lub całkowicie przestać odpowiadać.
+    \item \textbf{Konieczność instalacji aplikacji desktopowej} - oprogramowanie Orange dostępne jest do pobrania w formie aplikacji desktopowej, która wymaga zainstalowania jej na dysku każdego użytkownika, który planuje z niej korzystać. Może to spowodować sytuację, w której użytkownik nie będzie w stanie z niej skorzystać, jeśli nie posiada odpowiednich uprawnień na komputerze.
+    \item \textbf{Ograniczona możliwość personalizacji raportów} - aplikacja oferuje możliwość tworzenia raportów, jednakże nie posiada wielu opcji personalizacji, które pozwoliłyby użytkownikowi na dostosowanie swoich raportów na przykład na format firmowy. 
+\end{itemize}
+
+% ===== TABLEAU =====
 \subsubsection{Tableau}
+\textbf{Tableau} to platforma analityczna umożliwiająca tworzenie interaktywnych wizualizacji, dashboardów oraz raportów. Użytkownik tworzy wykresy poprzez przeciąganie kursorem pól z danymi na obszar roboczy. Oprogramowanie posiada wersje darmowe oraz płatne. Na potrzeby przedstawienia wad i zalet~\cite{tableaucomp} wybrano wariant Tableau Desktop Free Edition ze względu na darmową licencję oraz pracę na danych przechowywanych lokalnie.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.75\textwidth]{media/table_ss.png}
+\caption{Przykładowe wykresy stworzone w Tableau Desktop}
+\label{rys:tableauss}
+\zrodlo{https://www.tableau.com/products/desktop}
+\end{figure}
+
+\noindent\textbf{Zalety:}
+\begin{itemize}
+    \item \textbf{Intuicyjny interfejs graficzny} - interfejs typu ,,Drag \& Drop'' umożliwia tworzenie wizualizacji poprzez jedynie przeciąganie kolumn w odpowiednie miejsca. Tak stworzone wykresy można łatwo połączyć w dashboardy, dzięki czemu użytkownik ma opcję umieszczenia kilku wizualizacji na jednym ekranie.
+    \item \textbf{Obsługa plików i baz danych} - w wersji Free Edition użytkownik może zarówno pracować z bazami danych aktualizowanymi na żywo, jak i plikami lokalnie zapisanymi na dysku.
+    \item \textbf{Brak limitu wierszy} - w przeciwieństwie do drugiej darmowej wersji Tableau Public, która ogranicza liczbę rekordów, wariant Free Edition może przyjmować pliki bez limitu ilości danych.
+\end{itemize}
+
+\noindent\textbf{Wady:}
+\begin{itemize}
+    \item \textbf{Ograniczone udostępnianie wyników} - licencja w darmowej wersji zabrania dalszego udostępniania utworzonych w aplikacji plików~\cite{tabl_licencja}. Ograniczenie nie dotyczy takich formatów jak zrzuty ekranu czy pliki PDF.
+    \item \textbf{Konieczność instalacji i rejestracji} - opisywana wersja jest aplikacją desktopową, która wymaga instalacji, zalogowania się na konto TableauID oraz aktywacji z dostępem do Internetu~\cite{tabl_licencja}.
+    \item \textbf{Brak części funkcjonalności} - Tableau Free Edition jest pozbawiona niektórych funkcji, do których trzeba wykupić płatną wersję. Do ograniczeń zalicza się między innymi brak możliwości publikowania prac na serwerach Tableau, brak dostępu do asystenta Tableau Agent czy brak możliwości przechowywania danych w chmurze.
+\end{itemize}
+
+% ===== ESQUISSE =====
 \subsubsection{Esquisse}
+\textbf{Esquisse} to darmowy pakiet, którym można posługiwać się przy programowaniu w języku R. Służy przede wszystkim do ułatwienia pracy z wykresami, zapewniając interaktywny interfejs graficzny, dzięki któremu użytkownicy na każdym poziomie zaawansowania mogą tworzyć wizualizacje danych bez potrzeby ręcznego pisania kodu. Pakiet ten bazuje na tworzeniu wykresów z pakietu ggplot2, umożliwiając tym samym późniejszą modyfikację wizualizacji bezpośrednio w kodzie. Pakiet Esquisse może służyć zarówno do zastąpienia całkowicie potrzeby tworzenia wykresów kodem, jak i do podszkolenia się w obsłudze ggplot2 i jego składni. 
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.75\textwidth]{media/esquisse_ss.png}
+\caption{Przykładowy wykres utworzony w przeglądarkowej wersji pakietu}
+\label{rys:esquissess}
+\zrodlo{Opracowanie własne}
+\end{figure}
+
+\noindent\textbf{Zalety:}
+\begin{itemize}
+    \item \textbf{Dostępność w przeglądarce} - twórca pakietu udostępnił wersję demonstracyjną Esquisse, która pozwala na tworzenie prostych wizualizacji danych z poziomu przeglądarki bez konieczności instalowania dodatkowych aplikacji czy interpretera języka R. Do aplikacji przeglądarkowej można dostać się z poziomu oficjalnej strony pakietu, gdzie dostępna jest również dokumentacja~\cite{esq_web}.
+    \item \textbf{Automatyczne generowanie kodu przy tworzeniu wizualizacji za pomocą interfejsu graficznego} - pakiet umożliwia tworzenie wykresów za pomocą interfejsu ,,Drag \& Drop'', który samoistnie generuje kod w języku R. Takie rozwiązanie pozwala na późniejszą szybką modyfikację wizualizacji bez konieczności ponownego uruchamiania graficznego edytora wykresów.
+    \item \textbf{Obsługa wielu źródeł danych} - użytkownik może wykorzystać do tworzenia wykresów dane pochodzące z ramek danych środowiska R, zaciągnięte z linków URL, schowka czy tradycyjnie z plików.
+\end{itemize}
+
+\noindent\textbf{Wady:}
+\begin{itemize}
+    \item \textbf{Brak możliwości tworzenia raportów} - pakiet jest skupiony w pełni na tworzeniu wyłącznie wizualizacji. Użytkownik może jedynie wygenerować i eksportować wykresy, a do stworzenia końcowego raportu konieczna jest dalsza praca już z kodem w R.
+    \item \textbf{Przy bardziej rozbudowanych zadaniach konieczna jest praca w R} - wersja przeglądarkowa pakietu wystarczająca jest do najprostszych wizualizacji, gdzie użytkownik potrzebuje jedynie wygenerować parę niezbyt skomplikowanych wykresów. W przypadku jednak bardziej zaawansowanej analizy danych niezbędne będzie zainstalowanie środowiska pozwalającego na pracę w języku R.
+    \item \textbf{Tworzenie dashboardów wymaga pracy z innymi bibliotekami} - w przypadku potrzeby stworzenia dashboardów z wizualizacjami użytkownika potrzebne jest samodzielne napisanie odpowiedniej aplikacji. Esquisse ogranicza się do wizualizacji i ograniczonej analizy danych.
+\end{itemize}
+
 \subsection{Proponowane usprawnienia}
+Powyższa analiza istniejących na rynku rozwiązań pokazuje, że żadne z nich w pełni nie zapewnia jednocześnie wygodnego interfejsu graficznego, rozbudowanej analizy danych oraz elastycznego raportowania. Proponowana aplikacja ma służyć jako odpowiedź na wskazane ograniczenia.
+
+\begin{itemize}
+    \item \textbf{Praca w przeglądarce} - użytkownik ma możliwość korzystania z aplikacji poprzez przeglądarkę internetową. Całe środowisko uruchamiane jest za pomocą kontenerów Docker, dzięki czemu nie jest wymagana ręczna instalacja bibliotek ani konfiguracja środowiska.
+    \item \textbf{Analiza, wizualizacja, przetwarzanie danych i raportowanie w jednym miejscu} - proponowane rozwiązanie umożliwia pracę z danymi od etapu przygotowania zbioru aż do wygenerowania raportu, bez konieczności instalowania dodatkowych pakietów czy pisania własnego kodu.
+    \item \textbf{Obsługa dużych zbiorów danych} - za sprawą wykorzystania biblioteki Polars oraz formatu Parquet możliwe jest wczytywanie i przetwarzanie plików z danymi złożonych z milionów rekordów.
+    \item \textbf{Personalizowane raporty} - końcowe raporty można dostosowywać do własnych potrzeb poprzez modyfikację palety barw, dodanie logo firmy oraz podanie jej nazwy.
+    \item \textbf{Środowisko do własnych skryptów oraz graficzny potok przetwarzania danych} - aplikacja umożliwia tworzenie przepływu za pomocą interfejsu ,,Drag \& Drop'', a zaawansowanym użytkownikom zapewnia odizolowane środowisko Sandbox do pisania własnych skryptów. Dodatkowo wybrane komponenty dodawane w graficznym interfejsie generują kod Python, który można podejrzeć lub zmodyfikować w trybie Sandbox.
+\end{itemize}
+
+
 
 \section{Stos technologiczny}
 \subsection{Założenia projektowe}
@@ -132,7 +223,6 @@ Słowa kluczowe po angielsku
 \subsubsection{Testy jednostkowe}
 \subsection{Backend}
 \subsubsection{Testy jednostkowe}
-
 \subsubsection{Testy jednostkowe}
 \subsubsection{Testy jednostkowe}
 \subsubsection{Testy jednostkowe}
@@ -140,6 +230,7 @@ Słowa kluczowe po angielsku
 
 \section{Podsumowanie}
 \subsection{Rozwój aplikacji}
+% apka na serwer zamiast lokalnie (porownanie z Orange)
 
 \dodatkowo{Spis rysunków}
 \makeatletter\@starttoc{lof}\makeatother
@@ -148,14 +239,15 @@ Słowa kluczowe po angielsku
 \makeatletter\@starttoc{lol}\makeatother
 
 \begin{thebibliography}{12}
+\bibitem{tableaucomp} Tableau Desktop Comparison: \url{https://help.tableau.com/current/pro/desktop/en-us/desktop_comparison.htm} (Grudzień 2026)
+\bibitem{tabl_licencja} Tableau Desktop Free Edition Supplement: \url{https://wp.sfdcdigital.com/tableau/en-us/wp-content/uploads/sites/47/documents/legal/Tableau-Desktop-Free-Edition-Supplement.pdf} (Grudzień 2026)
+\bibitem{esq_web} Esquisse Dokumentacja: \url{https://dreamrs.github.io/esquisse/} (Grudzień 2026)
 
-\bibitem{PozNazwa1} Jakaś pozycja literatury
-\bibitem{InnPoz} Jakaś pozycja literatury
 
 \end{thebibliography}
 \end{document}
 
-% szablony
+% ===== Szablony =====
 % Kod
 \begin{lstlisting}[language=Python, caption={Obliczanie średniej z listy.}, label={lst:test}]
 def average(numbers):
@@ -169,7 +261,18 @@ print(average([2, 4, 6, 8]))
 % Obrazki
 \begin{figure}[H]
 \centering
-\includegraphics[width=0.2\textwidth]{media/PolSl.png}
+\includegraphics[width=0.75\textwidth]{media/PolSl.png}
 \caption{Przykładowy wykres z testów jednostkowych}
 \label{rys:testy}
+\zrodlo{zrodlo}
 \end{figure}
+
+% ===== LISTA TO DO W ZROBIONYCH JUŻ SEKCJACH =====
+% - dopisać źródła w istniejących rozwiązaniach (głównie Orange)
+% 
+% 
+% 
+% 
+% 
+% 
+% 
