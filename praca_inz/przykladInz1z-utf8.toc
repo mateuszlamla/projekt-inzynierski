@@ -1,47 +1,47 @@
-\contentsline {section}{\numberline {1}\kernsekcyjny Wst\k ep}{7}{}%
-\contentsline {section}{\numberline {2}\kernsekcyjny Wprowadzenie}{9}{}%
-\contentsline {subsection}{\numberline {2.1}\kernsubsekcyjny Istniejące podobne rozwiązania}{9}{}%
-\contentsline {subsubsection}{\numberline {2.1.1}\kernsubsubsekcyjny Orange Data Mining}{9}{}%
-\contentsline {subsubsection}{\numberline {2.1.2}\kernsubsubsekcyjny Tableau}{9}{}%
-\contentsline {subsubsection}{\numberline {2.1.3}\kernsubsubsekcyjny Esquisse}{9}{}%
-\contentsline {subsection}{\numberline {2.2}\kernsubsekcyjny Proponowane usprawnienia}{9}{}%
-\contentsline {section}{\numberline {3}\kernsekcyjny Stos technologiczny}{11}{}%
-\contentsline {subsection}{\numberline {3.1}\kernsubsekcyjny Założenia projektowe}{11}{}%
-\contentsline {subsection}{\numberline {3.2}\kernsubsekcyjny Technologie ogólne}{11}{}%
-\contentsline {subsection}{\numberline {3.3}\kernsubsekcyjny Frontend}{11}{}%
-\contentsline {subsection}{\numberline {3.4}\kernsubsekcyjny Backend}{11}{}%
-\contentsline {section}{\numberline {4}\kernsekcyjny Architektura aplikacji}{13}{}%
-\contentsline {subsection}{\numberline {4.1}\kernsubsekcyjny Architektura}{13}{}%
-\contentsline {subsection}{\numberline {4.2}\kernsubsekcyjny Konteneryzacja}{13}{}%
-\contentsline {subsection}{\numberline {4.3}\kernsubsekcyjny Dodatkowe wymagania}{13}{}%
-\contentsline {subsection}{\numberline {4.4}\kernsubsekcyjny Instalacja aplikacji}{13}{}%
-\contentsline {section}{\numberline {5}\kernsekcyjny Obsługa aplikacji}{15}{}%
-\contentsline {subsection}{\numberline {5.1}\kernsubsekcyjny Panel nawigacyjny}{15}{}%
-\contentsline {subsection}{\numberline {5.2}\kernsubsekcyjny Potok danych}{15}{}%
-\contentsline {subsection}{\numberline {5.3}\kernsubsekcyjny Kreator wykresów}{15}{}%
-\contentsline {subsection}{\numberline {5.4}\kernsubsekcyjny Dashboard analityczny}{15}{}%
-\contentsline {subsection}{\numberline {5.5}\kernsubsekcyjny Sandbox}{15}{}%
-\contentsline {subsection}{\numberline {5.6}\kernsubsekcyjny Personalizacja}{15}{}%
-\contentsline {subsection}{\numberline {5.7}\kernsubsekcyjny Kreator raportów}{15}{}%
-\contentsline {section}{\numberline {6}\kernsekcyjny Metody analizy danych}{17}{}%
-\contentsline {subsection}{\numberline {6.1}\kernsubsekcyjny Statystyka opisowa}{17}{}%
-\contentsline {subsection}{\numberline {6.2}\kernsubsekcyjny Korelacje}{17}{}%
-\contentsline {subsection}{\numberline {6.3}\kernsubsekcyjny Testy statystyczne}{17}{}%
-\contentsline {subsection}{\numberline {6.4}\kernsubsekcyjny Wartości odstające}{17}{}%
-\contentsline {subsection}{\numberline {6.5}\kernsubsekcyjny Regresja liniowa}{17}{}%
-\contentsline {section}{\numberline {7}\kernsekcyjny Testy}{19}{}%
-\contentsline {subsection}{\numberline {7.1}\kernsubsekcyjny Frontend}{19}{}%
-\contentsline {subsubsection}{\numberline {7.1.1}\kernsubsubsekcyjny Testy jednostkowe}{19}{}%
-\contentsline {subsubsection}{\numberline {7.1.2}\kernsubsubsekcyjny Testy jednostkowe}{19}{}%
-\contentsline {subsubsection}{\numberline {7.1.3}\kernsubsubsekcyjny Testy jednostkowe}{19}{}%
-\contentsline {subsubsection}{\numberline {7.1.4}\kernsubsubsekcyjny Testy jednostkowe}{19}{}%
-\contentsline {subsection}{\numberline {7.2}\kernsubsekcyjny Backend}{19}{}%
-\contentsline {subsubsection}{\numberline {7.2.1}\kernsubsubsekcyjny Testy jednostkowe}{19}{}%
-\contentsline {subsubsection}{\numberline {7.2.2}\kernsubsubsekcyjny Testy jednostkowe}{19}{}%
-\contentsline {subsubsection}{\numberline {7.2.3}\kernsubsubsekcyjny Testy jednostkowe}{19}{}%
-\contentsline {subsubsection}{\numberline {7.2.4}\kernsubsubsekcyjny Testy jednostkowe}{19}{}%
-\contentsline {section}{\numberline {8}\kernsekcyjny Podsumowanie}{21}{}%
-\contentsline {subsection}{\numberline {8.1}\kernsubsekcyjny Rozwój aplikacji}{21}{}%
-\contentsline {section}{Spis rysunków}{23}{}%
-\contentsline {section}{Programy}{25}{}%
-\contentsline {section}{Literatura}{27}{}%
+\contentsline {section}{\numberline {1}\kernsekcyjny Wst\k ep}{7}{section*.1}%
+\contentsline {section}{\numberline {2}\kernsekcyjny Wprowadzenie}{9}{section*.1}%
+\contentsline {subsection}{\numberline {2.1}\kernsubsekcyjny Istniejące podobne rozwiązania}{9}{section*.2}%
+\contentsline {subsubsection}{\numberline {2.1.1}\kernsubsubsekcyjny Orange Data Mining}{9}{section*.2}%
+\contentsline {subsubsection}{\numberline {2.1.2}\kernsubsubsekcyjny Tableau}{11}{figure.1}%
+\contentsline {subsubsection}{\numberline {2.1.3}\kernsubsubsekcyjny Esquisse}{13}{figure.2}%
+\contentsline {subsection}{\numberline {2.2}\kernsubsekcyjny Proponowane usprawnienia}{14}{figure.3}%
+\contentsline {section}{\numberline {3}\kernsekcyjny Stos technologiczny}{17}{figure.3}%
+\contentsline {subsection}{\numberline {3.1}\kernsubsekcyjny Założenia projektowe}{17}{section*.3}%
+\contentsline {subsection}{\numberline {3.2}\kernsubsekcyjny Technologie ogólne}{17}{section*.3}%
+\contentsline {subsection}{\numberline {3.3}\kernsubsekcyjny Frontend}{17}{section*.3}%
+\contentsline {subsection}{\numberline {3.4}\kernsubsekcyjny Backend}{17}{section*.3}%
+\contentsline {section}{\numberline {4}\kernsekcyjny Architektura aplikacji}{19}{section*.3}%
+\contentsline {subsection}{\numberline {4.1}\kernsubsekcyjny Architektura}{19}{section*.4}%
+\contentsline {subsection}{\numberline {4.2}\kernsubsekcyjny Konteneryzacja}{19}{section*.4}%
+\contentsline {subsection}{\numberline {4.3}\kernsubsekcyjny Dodatkowe wymagania}{19}{section*.4}%
+\contentsline {subsection}{\numberline {4.4}\kernsubsekcyjny Instalacja aplikacji}{19}{section*.4}%
+\contentsline {section}{\numberline {5}\kernsekcyjny Obsługa aplikacji}{21}{section*.4}%
+\contentsline {subsection}{\numberline {5.1}\kernsubsekcyjny Panel nawigacyjny}{21}{section*.5}%
+\contentsline {subsection}{\numberline {5.2}\kernsubsekcyjny Potok danych}{21}{section*.5}%
+\contentsline {subsection}{\numberline {5.3}\kernsubsekcyjny Kreator wykresów}{21}{section*.5}%
+\contentsline {subsection}{\numberline {5.4}\kernsubsekcyjny Dashboard analityczny}{21}{section*.5}%
+\contentsline {subsection}{\numberline {5.5}\kernsubsekcyjny Sandbox}{21}{section*.5}%
+\contentsline {subsection}{\numberline {5.6}\kernsubsekcyjny Personalizacja}{21}{section*.5}%
+\contentsline {subsection}{\numberline {5.7}\kernsubsekcyjny Kreator raportów}{21}{section*.5}%
+\contentsline {section}{\numberline {6}\kernsekcyjny Metody analizy danych}{23}{section*.5}%
+\contentsline {subsection}{\numberline {6.1}\kernsubsekcyjny Statystyka opisowa}{23}{section*.6}%
+\contentsline {subsection}{\numberline {6.2}\kernsubsekcyjny Korelacje}{23}{section*.6}%
+\contentsline {subsection}{\numberline {6.3}\kernsubsekcyjny Testy statystyczne}{23}{section*.6}%
+\contentsline {subsection}{\numberline {6.4}\kernsubsekcyjny Wartości odstające}{23}{section*.6}%
+\contentsline {subsection}{\numberline {6.5}\kernsubsekcyjny Regresja liniowa}{23}{section*.6}%
+\contentsline {section}{\numberline {7}\kernsekcyjny Testy}{25}{section*.6}%
+\contentsline {subsection}{\numberline {7.1}\kernsubsekcyjny Frontend}{25}{section*.7}%
+\contentsline {subsubsection}{\numberline {7.1.1}\kernsubsubsekcyjny Testy jednostkowe}{25}{section*.7}%
+\contentsline {subsubsection}{\numberline {7.1.2}\kernsubsubsekcyjny Testy jednostkowe}{25}{section*.7}%
+\contentsline {subsubsection}{\numberline {7.1.3}\kernsubsubsekcyjny Testy jednostkowe}{25}{section*.7}%
+\contentsline {subsubsection}{\numberline {7.1.4}\kernsubsubsekcyjny Testy jednostkowe}{25}{section*.7}%
+\contentsline {subsection}{\numberline {7.2}\kernsubsekcyjny Backend}{25}{section*.7}%
+\contentsline {subsubsection}{\numberline {7.2.1}\kernsubsubsekcyjny Testy jednostkowe}{25}{section*.8}%
+\contentsline {subsubsection}{\numberline {7.2.2}\kernsubsubsekcyjny Testy jednostkowe}{25}{section*.8}%
+\contentsline {subsubsection}{\numberline {7.2.3}\kernsubsubsekcyjny Testy jednostkowe}{25}{section*.8}%
+\contentsline {subsubsection}{\numberline {7.2.4}\kernsubsubsekcyjny Testy jednostkowe}{25}{section*.8}%
+\contentsline {section}{\numberline {8}\kernsekcyjny Podsumowanie}{27}{section*.8}%
+\contentsline {subsection}{\numberline {8.1}\kernsubsekcyjny Rozwój aplikacji}{27}{section*.9}%
+\contentsline {section}{Spis rysunków}{29}{section*.10}%
+\contentsline {section}{Programy}{31}{section*.11}%
+\contentsline {section}{Literatura}{33}{section*.12}%
