@@ -42,9 +42,6 @@ export const useChartStore = create((set, get) => ({
   rawData: null, // Surowe dane JSON z Task 1.2 ({ status, x, y, meta, summary })
   isLoading: false,
   error: null,
-  recommendations: [],
-  isSuggesting: false,
-  suggestionError: null,
 
   // Akcje modyfikacji konfiguracji
   setChartType: (chartType) => set({ chartType }),
@@ -69,9 +66,6 @@ export const useChartStore = create((set, get) => ({
       summary: null,
       rawData: null,
       error: null,
-      recommendations: [],
-      isSuggesting: false,
-      suggestionError: null,
     }),
 
   // Asynchroniczne pobieranie surowych danych wykresu (Task 1.2 - JSON zamiast PNG)
@@ -142,61 +136,6 @@ export const useChartStore = create((set, get) => ({
         isLoading: false,
       });
     }
-  },
-
-  fetchSuggestions: async (fileId, columns) => {
-    if (!fileId || !columns || columns.length === 0) {
-      set({
-        suggestionError:
-          "Wybierz plik oraz co najmniej jedną kolumnę do analizy.",
-      });
-      return;
-    }
-
-    set({ isSuggesting: true, suggestionError: null });
-
-    try {
-      const res = await chartApi.getChartSuggestion(fileId, columns);
-      set({
-        recommendations: res.recommendations || [],
-        isSuggesting: false,
-      });
-      return res;
-    } catch (err) {
-      set({
-        suggestionError: err.message || "Błąd pobierania rekomendacji.",
-        isSuggesting: false,
-      });
-    }
-  },
-
-  applyRecommendation: (rec) => {
-    if (!rec) return;
-    set((state) => {
-      const nextType =
-        rec.chart_type === "area"
-          ? "line"
-          : rec.chart_type === "histogram"
-            ? "bar"
-            : rec.chart_type;
-
-      if (nextType === "box" && !rec.suggested_y && rec.suggested_x) {
-        return {
-          chartType: "box",
-          yAxis: rec.suggested_x,
-        };
-      }
-
-      return {
-        chartType: nextType,
-        xAxis: rec.suggested_x || state.xAxis,
-        yAxis: rec.suggested_y || state.yAxis,
-        aggregation:
-          rec.default_aggregation && rec.default_aggregation !== "none"
-            ? rec.default_aggregation
-            : state.aggregation,
-      };
-    });
   },
 
   // Asynchroniczne generowanie statycznego wykresu PNG (Matplotlib) dla wszystkich typów wykresów

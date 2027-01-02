@@ -71,11 +71,6 @@ class ChartDataRequest(BaseModel):
     n_bins: int | None = 50  # Liczba podziałów siatki na osi X i Y
 
 
-class ChartSuggestRequest(BaseModel):
-    file_id: str
-    columns: list[str]
-
-
 class ChartCodeRequest(BaseModel):
     file_id: str | None = None
     chart_type: str = "bar"

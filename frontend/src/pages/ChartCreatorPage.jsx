@@ -12,7 +12,6 @@ import {
 import { ChartSidebar } from "../components/charts/ChartSidebar";
 import { ChartToolbar } from "../components/charts/ChartToolbar";
 import { ChartDropZones } from "../components/charts/ChartDropZones";
-import { ChartRecommendations } from "../components/charts/ChartRecommendations";
 import { ChartPreview } from "../components/charts/ChartPreview";
 import { ChartStylePanel } from "../components/charts/ChartStylePanel";
 
@@ -64,9 +63,7 @@ export default function ChartCreatorPage() {
     layoutOverrides,
     rawData,
     isLoading,
-    isSuggesting,
     fetchChartData,
-    fetchSuggestions,
     generateChart,
   } = useChartStore();
 
@@ -342,17 +339,6 @@ export default function ChartCreatorPage() {
     }
   };
 
-  const handleGetSuggestions = () => {
-    if (!fileId) {
-      alert(
-        "Najpierw wgraj plik CSV, aby silnik mógł przeanalizować typy i unikalność danych!"
-      );
-      return;
-    }
-    const colsToAnalyze = [effX, effY].filter(Boolean);
-    fetchSuggestions(fileId, colsToAnalyze);
-  };
-
   const handlePlotlyClick = (eData) => {
     const pt = eData.points?.[0];
     if (pt) {
@@ -406,12 +392,8 @@ export default function ChartCreatorPage() {
           effSize={effSize}
           fileId={fileId}
           isLoading={isLoading}
-          isSuggesting={isSuggesting}
           onGenerate={handleGenerate}
-          onGetSuggestions={handleGetSuggestions}
         />
-
-        <ChartRecommendations effX={effX} effY={effY} />
 
         <ChartPreview
           activeTab={activeTab}

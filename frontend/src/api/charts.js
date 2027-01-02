@@ -34,15 +34,6 @@ export const chartApi = {
     return res.data;
   },
 
-  // Rekomendacja wykresu na podstawie typów kolumn (Task 1.6)
-  getChartSuggestion: async (fileId, columns) => {
-    const res = await apiClient.post("/api/chart/suggest", {
-      file_id: fileId,
-      columns,
-    });
-    return res.data;
-  },
-
   // CRUD Wykresów (Task 3.2)
   saveChart: async (chartData) => {
     const res = await apiClient.post("/api/charts", chartData);

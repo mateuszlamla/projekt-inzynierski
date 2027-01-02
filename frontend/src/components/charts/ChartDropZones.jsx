@@ -8,9 +8,7 @@ export function ChartDropZones({
   effSize,
   fileId,
   isLoading,
-  isSuggesting,
   onGenerate,
-  onGetSuggestions,
 }) {
   const { xAxis, yAxis, aggregation, setAxis, updateConfig } = useChartStore();
   const [activeDropZone, setActiveDropZone] = useState(null);
@@ -176,21 +174,12 @@ export function ChartDropZones({
         </div>
       </div>
 
-      {/* PRZYCISKI AKCJI */}
-      <div className="flex flex-col justify-end gap-2">
-        <button
-          onClick={onGetSuggestions}
-          disabled={isSuggesting || !fileId}
-          className="w-full h-8 bg-amber-500 hover:bg-amber-600 disabled:opacity-50 text-white font-bold text-[11px] rounded-lg shadow-xs transition-all flex items-center justify-center gap-1.5 cursor-pointer"
-          title="Inteligentna analiza typów kolumn i dobór optymalnego wykresu"
-        >
-          <span>🪄</span>{" "}
-          {isSuggesting ? "Analizowanie..." : "Sugeruj wykres"}
-        </button>
+      {/* PRZYCISK AKCJI */}
+      <div className="flex flex-col justify-center">
         <button
           onClick={onGenerate}
           disabled={isLoading || !fileId}
-          className="w-full h-8 bg-gradient-to-r from-brand-accent to-brand hover:from-brand-accent-hover hover:to-brand-hover disabled:opacity-50 text-on-brand font-bold text-[11px] rounded-lg shadow-md shadow-brand-500/20 transition-all flex items-center justify-center gap-1.5 cursor-pointer"
+          className="w-full h-10 bg-gradient-to-r from-brand-accent to-brand hover:from-brand-accent-hover hover:to-brand-hover disabled:opacity-50 text-on-brand font-bold text-[11px] rounded-lg shadow-md shadow-brand-500/20 transition-all flex items-center justify-center gap-1.5 cursor-pointer"
         >
           <span>⚡</span>{" "}
           {isLoading ? "Generowanie..." : "Generuj z Backend"}
